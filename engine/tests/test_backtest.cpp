@@ -198,3 +198,13 @@ TEST("api: run and sweep emit well-formed JSON") {
     CHECK(sw.find("\"combos\":4") != std::string::npos);
     CHECK(sw.find("\"oos\"") != std::string::npos);
 }
+
+TEST("api: check catches evaluation-time errors while typing") {
+    std::string r = api::check("entry long when close > close[-1]\n");
+    CHECK(r.find("\"ok\":false") != std::string::npos);
+    CHECK(r.find("future") != std::string::npos);
+    std::string r2 = api::check("entry long when sma(close, close) > 1\n");
+    CHECK(r2.find("\"ok\":false") != std::string::npos);
+    std::string r3 = api::check("param n = 5\nentry long when sma(close, n) > 1\nplot ema(close, n)\n");
+    CHECK(r3.find("\"ok\":true") != std::string::npos);
+}

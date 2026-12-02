@@ -93,14 +93,14 @@ std::optional<Error> Evaluator::check(const Node& n, const Program& prog) {
         case NodeKind::Number: return std::nullopt;
         case NodeKind::Ident:
             if (is_builtin(n.name) || prog.find_param(n.name)) return std::nullopt;
-            if (find_fn(n.name)) return node_error(n, "'" + n.name + "' is a function — call it like " + find_fn(n.name)->signature);
+            if (find_fn(n.name)) return node_error(n, "'" + n.name + "' is a function. Call it like " + find_fn(n.name)->signature);
             return node_error(n, "Unknown name '" + n.name + "' (declare it with 'param " + n.name + " = ...')");
         case NodeKind::Call: {
             const FnSpec* f = find_fn(n.name);
             if (!f) return node_error(n, "Unknown function '" + n.name + "'");
             int argc = static_cast<int>(n.kids.size());
             if (argc < f->min_args || argc > f->max_args)
-                return node_error(n, std::string("Wrong number of arguments — usage: ") + f->signature);
+                return node_error(n, std::string("Wrong number of arguments. Usage: ") + f->signature);
             break;
         }
         default: break;
@@ -303,7 +303,7 @@ Result<Evaluator::Value> Evaluator::eval_value(const Node& n) {
             if (!spec) return node_error(n, "Unknown function '" + n.name + "'");
             const int argc = static_cast<int>(n.kids.size());
             if (argc < spec->min_args || argc > spec->max_args)
-                return node_error(n, std::string("Wrong number of arguments — usage: ") + spec->signature);
+                return node_error(n, std::string("Wrong number of arguments. Usage: ") + spec->signature);
             const std::string& f = n.name;
 
             auto series_arg = [&](int i) -> Result<SeriesPtr> { return eval(*n.kids[static_cast<std::size_t>(i)]); };

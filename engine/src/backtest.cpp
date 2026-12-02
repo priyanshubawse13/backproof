@@ -259,7 +259,7 @@ BacktestResult simulate(const Program& prog, const Bars& bars, const Signals& si
         res.equity.push_back(eq);
         if (eq <= 0 && !blown) {
             blown = true;
-            res.warnings.emplace_back("Account equity reached zero — the strategy was liquidated");
+            res.warnings.emplace_back("Account equity reached zero, so the strategy was liquidated");
             if (side != 0) close_position(i, bars.close[i], ExitReason::StopLoss, false);
         }
 
@@ -318,9 +318,9 @@ BacktestResult simulate(const Program& prog, const Bars& bars, const Signals& si
         res.monthly.push_back({static_cast<int>(py), static_cast<int>(pm), res.equity.back() / month_open - 1.0});
 
         const std::size_t nt = res.trades.size();
-        if (nt == 0) res.warnings.emplace_back("No trades were taken — the entry condition was never true in this data");
-        else if (nt < 20) res.warnings.emplace_back("Only " + std::to_string(nt) + " trades — too few for statistically meaningful results");
-        if (end - start < 100) res.warnings.emplace_back("Fewer than 100 bars of data — metrics will be noisy");
+        if (nt == 0) res.warnings.emplace_back("No trades were taken because the entry rule was never true in this data");
+        else if (nt < 20) res.warnings.emplace_back("Only " + std::to_string(nt) + " trades. That is too few to trust: aim for at least 30");
+        if (end - start < 100) res.warnings.emplace_back("Fewer than 100 bars of data, so the metrics will be noisy");
     }
     return res;
 }

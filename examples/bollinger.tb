@@ -1,0 +1,12 @@
+# Bollinger band mean reversion
+param len = 20 in 10..40 step 5
+param k = 2 in 1.5..3 step 0.5
+
+entry long when crossunder(close, bb_lower(close, len, k))
+exit long when close > bb_mid(close, len)
+
+stop_loss 7%
+
+plot bb_upper(close, len, k) as "Upper band"
+plot bb_mid(close, len) as "Middle"
+plot bb_lower(close, len, k) as "Lower band"

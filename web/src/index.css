@@ -1,0 +1,80 @@
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-paper font-sans text-base text-ink antialiased;
+    font-feature-settings: 'tnum' 1, 'zero' 0;
+  }
+  :focus-visible {
+    outline: 2px solid #2346d8;
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  ::selection {
+    background: #d3dcf7;
+  }
+  input[type='number']::-webkit-inner-spin-button {
+    opacity: 0.4;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-9 select-none items-center justify-center gap-2 rounded px-3.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50;
+    transition: background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+      color 150ms cubic-bezier(0.23, 1, 0.32, 1), transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  .btn-primary {
+    @apply btn bg-signal text-white hover:bg-signal-hover;
+  }
+  .btn-quiet {
+    @apply btn border border-paper-line bg-paper-raised text-ink-soft hover:border-ink-faint hover:text-ink;
+  }
+  .field {
+    @apply h-9 w-full rounded border border-paper-line bg-paper-raised px-2.5 text-sm text-ink placeholder:text-ink-faint hover:border-ink-faint focus:border-signal focus:outline-none;
+  }
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-ink-mute;
+  }
+  .tab {
+    @apply relative -mb-px border-b-2 border-transparent px-1 pb-2.5 pt-3 text-sm font-medium text-ink-mute transition-colors hover:text-ink;
+  }
+  .tab[aria-selected='true'] {
+    @apply border-signal text-ink;
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Graph-paper texture for empty states: the bench motif, used sparingly. */
+.graph-paper {
+  background-color: #f2f5f8;
+  background-image: linear-gradient(#dfe5ec 1px, transparent 1px), linear-gradient(90deg, #dfe5ec 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

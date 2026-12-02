@@ -1,0 +1,13 @@
+# RSI mean reversion with a trend filter
+param len = 14 in 7..21 step 7
+param buy_below = 30 in 20..40 step 5
+param sell_above = 60 in 50..75 step 5
+
+# Only buy dips while price is above its 200-bar average
+entry long when rsi(close, len) < buy_below and close > sma(close, 200)
+exit long when rsi(close, len) > sell_above
+
+stop_loss 10%
+max_bars 30
+
+plot sma(close, 200) as "Trend filter"

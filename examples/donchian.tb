@@ -1,0 +1,12 @@
+# Donchian channel breakout — the Turtle Traders' system
+param entry_len = 20 in 10..60 step 10
+param exit_len = 10 in 5..30 step 5
+
+# [1] = the previous bar's value, so today's high can't leak into the signal
+entry long when close > highest(high, entry_len)[1]
+exit long when close < lowest(low, exit_len)[1]
+
+trailing_stop 12%
+
+plot highest(high, entry_len) as "Upper channel"
+plot lowest(low, exit_len) as "Lower channel"

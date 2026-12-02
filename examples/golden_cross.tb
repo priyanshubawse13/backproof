@@ -1,0 +1,12 @@
+# Moving-average crossover (trend following)
+# Buy when the fast average crosses above the slow one; sell on the reverse cross.
+param fast = 20 in 5..50 step 5
+param slow = 100 in 50..200 step 25
+
+entry long when crossover(sma(close, fast), sma(close, slow))
+exit long when crossunder(sma(close, fast), sma(close, slow))
+
+stop_loss 8%
+
+plot sma(close, fast) as "Fast MA"
+plot sma(close, slow) as "Slow MA"

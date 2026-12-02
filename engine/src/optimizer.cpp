@@ -30,11 +30,11 @@ Result<ParamGrid> build_grid(const Program& prog, std::size_t max_combos) {
         g.combos *= vals.size();
         if (g.combos > max_combos)
             return make_error("Parameter grid has more than " + std::to_string(max_combos) +
-                              " combinations — widen the step sizes", p.line);
+                              " combinations. Use larger steps", p.line);
         g.names.push_back(p.name);
         g.values.push_back(std::move(vals));
     }
-    if (g.names.empty()) return make_error("No sweepable params — add a range, e.g. 'param fast = 20 in 5..50 step 5'");
+    if (g.names.empty()) return make_error("No params have a range. Add one, e.g. 'param fast = 20 in 5..50 step 5'");
     return g;
 }
 

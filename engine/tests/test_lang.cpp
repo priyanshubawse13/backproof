@@ -89,7 +89,7 @@ TEST("lang: semantic check catches unknown names and arity") {
     REQUIRE(p.ok());
     auto e = Evaluator::check(*p.value().entry_long, p.value());
     REQUIRE(e.has_value());
-    CHECK(e->message.find("usage") != std::string::npos);
+    CHECK(e->message.find("Usage") != std::string::npos);
 
     auto p2 = parse_program("entry long when close > fooo\n");
     REQUIRE(p2.ok());

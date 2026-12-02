@@ -224,7 +224,7 @@ private:
             if (!expr) return expr.error();
             NodePtr* slot = kw == "entry" ? (side == "long" ? &prog.entry_long : &prog.entry_short)
                                           : (side == "long" ? &prog.exit_long : &prog.exit_short);
-            if (*slot) return make_error("Duplicate '" + kw + " " + side + "' rule — combine conditions with 'or'",
+            if (*slot) return make_error("Duplicate '" + kw + " " + side + "' rule. Combine the conditions with 'or'",
                                          head.line, head.col);
             *slot = std::move(expr).value();
             return std::nullopt;

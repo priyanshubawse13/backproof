@@ -118,6 +118,22 @@ Result<Program> parse_and_check(std::string_view src) {
             if (auto e = Evaluator::check(**n, p)) return *e;
     for (const auto& pl : p.plots)
         if (auto e = Evaluator::check(*pl.expr, p)) return *e;
+    // Dry-run every expression on a tiny synthetic series so errors that need
+    // evaluation (non-constant lengths, look-ahead indexes, bad windows) surface
+    // while typing instead of only when the backtest runs.
+    static const Bars probe = [] {
+        Bars b;
+        for (int i = 0; i < 4; ++i) b.push(i * 86400, 1, 2, 0.5, 1.5, 10);
+        return b;
+    }();
+    const ParamValues pv = default_params(p);
+    SeriesCache cache;
+    Evaluator ev(probe, pv, cache);
+    for (const NodePtr* n : {&p.entry_long, &p.exit_long, &p.entry_short, &p.exit_short})
+        if (*n)
+            if (auto r = ev.eval(**n); !r) return r.error();
+    for (const auto& pl : p.plots)
+        if (auto r = ev.eval(*pl.expr); !r) return r.error();
     return prog;
 }
 

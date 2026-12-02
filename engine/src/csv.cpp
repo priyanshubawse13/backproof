@@ -321,7 +321,7 @@ Result<Bars> parse_csv(std::string_view text, CsvInfo* info_out) {
         l = std::min({l, o, c});
         bars.push(t, o, h, l, c, v);
     }
-    if (bars.empty()) return make_error("No valid rows found — check that prices are numeric and dates are parseable");
+    if (bars.empty()) return make_error("No valid rows found. Check that prices are numbers and dates are in a standard format");
 
     // Sort by time (many exports, e.g. NSE, are newest-first) and drop duplicate timestamps.
     std::vector<std::size_t> idx(bars.size());

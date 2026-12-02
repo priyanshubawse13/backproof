@@ -1,0 +1,9 @@
+# Momentum with a volatility filter
+param lookback = 90 in 30..180 step 30
+param max_vol = 6 in 3..10 step 1
+
+# atr as % of price, so the filter works at any price level
+entry long when roc(close, lookback) > 0 and atr(14) / close * 100 < max_vol
+exit long when roc(close, lookback) < 0
+
+trailing_stop 15%

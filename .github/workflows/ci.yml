@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Engine (${{ matrix.compiler }}${{ matrix.sanitize == 'ON' && ', ASan+UBSan' || '' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { compiler: gcc, cxx: g++, sanitize: 'OFF', build: Release }
+          - { compiler: clang, cxx: clang++, sanitize: 'OFF', build: Release }
+          - { compiler: clang, cxx: clang++, sanitize: 'ON', build: Debug }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S engine -B engine/build -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} -DCMAKE_BUILD_TYPE=${{ matrix.build }} -DTB_SANITIZE=${{ matrix.sanitize }}
+      - name: Build
+        run: cmake --build engine/build -j
+      - name: Unit tests
+        run: engine/build/tapebench_tests
+      - name: Cross-check against independent reference
+        run: python3 engine/tests/reference/crosscheck.py engine/build/tapebench 40
+      - name: Benchmark (smoke)
+        if: matrix.sanitize == 'OFF'
+        run: engine/build/tapebench_bench 200000
+
+  web:
+    name: WebAssembly + web app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install toolchain
+        run: pip install ziglang==0.17.1 playwright==1.63.0
+      - name: Build WASM engine
+        run: ./scripts/build-wasm.sh web/public/tapebench.wasm
+      - name: Install, typecheck, unit test, build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npm run build
+      - name: End-to-end tests (Chrome)
+        working-directory: web
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          npx wait-on -t 30000 http://localhost:4173 || sleep 5
+          CHROME=$(which google-chrome) python3 e2e/smoke.py http://localhost:4173/
