@@ -1,12 +1,14 @@
 // Shareable links: the strategy and settings live in the URL fragment, so they
-// are never sent to any server. Data isn't embedded — Binance datasets are
-// re-fetched by symbol/interval; uploaded CSVs stay on the author's device.
+// are never sent to any server. Data isn't embedded. Exchange and stock datasets are
+// re-fetched by symbol and interval; uploaded CSVs stay on the author's device.
 
 export interface ShareState {
   src: string;
   capital?: number;
   fee?: number;
   slip?: number;
+  source?: 'crypto' | 'stock';
+  exchange?: string;
   symbol?: string;
   interval?: string;
 }
@@ -35,7 +37,17 @@ export function decodeShare(hash: string): ShareState | null {
   try {
     const obj = JSON.parse(fromBase64Url(m[1]));
     if (typeof obj?.src !== 'string' || obj.src.length > 20000) return null;
-    return obj as ShareState;
+    // Only pass through well-formed, short fields; everything else is dropped.
+    const str = (v: unknown, re: RegExp) => (typeof v === 'string' && re.test(v) ? v : undefined);
+    const n = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : undefined);
+    const out: ShareState = { src: obj.src };
+    const extra: Partial<ShareState> = {
+      capital: n(obj.capital, 1, 1e12), fee: n(obj.fee, 0, 10), slip: n(obj.slip, 0, 10),
+      source: obj.source === 'crypto' || obj.source === 'stock' ? obj.source : undefined,
+      exchange: str(obj.exchange, /^[a-z]{2,12}$/), symbol: str(obj.symbol, /^[A-Za-z0-9^=.\-&]{1,24}$/), interval: str(obj.interval, /^[0-9]{1,2}[mhdw]k?$/),
+    };
+    for (const [k, v] of Object.entries(extra)) if (v !== undefined) (out as unknown as Record<string, unknown>)[k] = v;
+    return out;
   } catch {
     return null;
   }

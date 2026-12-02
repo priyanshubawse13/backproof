@@ -7,7 +7,8 @@ import { EquityChart, PriceChart } from './components/Charts';
 import { EmptyState, MonthlyTable, StatsGrid, TradesTable, VerdictBlock, Warnings, tradesToCsv } from './components/Results';
 import Optimize from './components/Optimize';
 import Guide from './components/Guide';
-import { loadBinance, sampleData, type DataSet, type Interval } from './lib/data';
+import { EXCHANGES, loadCrypto, loadStock, sampleData, type DataSet, type Exchange, type Interval } from './lib/data';
+import type { StockInterval } from './lib/yahoo';
 import { DEFAULT_TEMPLATE, TEMPLATES } from './lib/templates';
 import { decodeShare, encodeShare, storage } from './lib/share';
 import { initAnalytics, track } from './lib/analytics';
@@ -28,7 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'optimize', label: 'Optimize' },
 ];
 
-const INTERVAL_WORD: Record<string, string> = { '15m': '15-minute', '1h': 'hourly', '4h': '4-hour', '1d': 'daily', '1w': 'weekly' };
+const INTERVAL_WORD: Record<string, string> = { '15m': '15-minute', '1h': 'hourly', '4h': '4-hour', '1d': 'daily', '1w': 'weekly', '1wk': 'weekly' };
 
 function toUnixDay(d: string, endOfDay = false): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
@@ -119,13 +120,28 @@ export default function App() {
     }
   }, [notify, runBacktest]);
 
-  const loadFromBinance = useCallback(async (symbol: string, interval: Interval, bars: number) => {
+  const loadFromExchange = useCallback(async (exchange: Exchange, symbol: string, interval: Interval, bars: number) => {
     setLoadingData(true);
-    setLoadNote(null);
+    setLoadNote(`Loading from ${EXCHANGES[exchange].name}…`);
     try {
-      const ds = await loadBinance(symbol, interval, bars, (n) => setLoadNote(`Fetched ${n.toLocaleString()} candles…`));
+      const ds = await loadCrypto(exchange, symbol, interval, bars, (n) => setLoadNote(`Fetched ${n.toLocaleString()} candles…`));
       setLoadNote(null);
-      if (await loadDataset(ds)) track('data_binance', interval);
+      if (await loadDataset(ds)) track('data_crypto', exchange);
+    } catch (e) {
+      setLoadNote(null);
+      notify((e as Error).message, 'err');
+    } finally {
+      setLoadingData(false);
+    }
+  }, [notify, loadDataset]);
+
+  const loadFromStock = useCallback(async (symbol: string, interval: StockInterval) => {
+    setLoadingData(true);
+    setLoadNote(`Loading ${symbol}…`);
+    try {
+      const ds = await loadStock(symbol, interval);
+      setLoadNote(null);
+      if (await loadDataset(ds)) track('data_stock', interval);
     } catch (e) {
       setLoadNote(null);
       notify((e as Error).message, 'err');
@@ -141,14 +157,22 @@ export default function App() {
     (async () => {
       try {
         setLoadingData(true);
-        setLoadNote('Loading BTC prices from Binance…');
-        const ds = await loadBinance(shared?.symbol ?? 'BTCUSDT', (shared?.interval as Interval) ?? '1d', 5000);
+        let ds: DataSet;
+        if (shared?.source === 'stock' && shared.symbol) {
+          setLoadNote(`Loading ${shared.symbol}…`);
+          ds = await loadStock(shared.symbol, (shared.interval as StockInterval) ?? '1d');
+        } else {
+          const ex: Exchange = shared?.exchange && shared.exchange in EXCHANGES ? (shared.exchange as Exchange) : 'coinbase';
+          setLoadNote(`Loading ${shared?.symbol ?? 'BTC-USD'} from ${EXCHANGES[ex].name}…`);
+          ds = await loadCrypto(ex, shared?.symbol ?? 'BTC-USD', (shared?.interval as Interval) ?? '1d', 5000,
+            (n) => setLoadNote(`Fetched ${n.toLocaleString()} candles…`));
+        }
         setLoadNote(null);
         await loadDataset(ds);
       } catch {
         setLoadNote(null);
         await loadDataset(sampleData());
-        notify("Couldn't reach Binance, so you're looking at synthetic sample data.", 'err');
+        notify("Couldn't load live prices, so you're looking at synthetic sample data.", 'err');
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,13 +234,15 @@ export default function App() {
   const share = async () => {
     const hash = encodeShare({
       src, capital, fee: feePct, slip: slipPct,
-      ...(dataset?.source === 'binance' ? { symbol: dataset.symbol, interval: dataset.interval } : {}),
+      ...(dataset?.source === 'crypto' || dataset?.source === 'stock'
+        ? { source: dataset.source, exchange: dataset.exchange, symbol: dataset.symbol, interval: dataset.interval }
+        : {}),
     });
     const url = `${window.location.origin}${window.location.pathname}${hash}`;
     try {
       await navigator.clipboard.writeText(url);
       window.history.replaceState(null, '', hash);
-      notify(dataset?.source === 'csv' ? 'Link copied. Your CSV is not included, so others will see BTC data.' : 'Link copied');
+      notify(dataset?.source === 'csv' || dataset?.source === 'sample' ? 'Link copied. Your data is not included, so others will see BTC prices.' : 'Link copied');
       track('share_link_copied');
     } catch {
       window.history.replaceState(null, '', hash);
@@ -236,7 +262,7 @@ export default function App() {
   };
 
   const dataSummary = info?.ok && dataset
-    ? `${dataset.source === 'binance' ? `${dataset.symbol}, ${INTERVAL_WORD[dataset.interval ?? '1d']} candles` : dataset.label}: ${info.bars.toLocaleString()} bars from ${date(info.first)} to ${date(info.last)}`
+    ? `${dataset.label}${dataset.interval ? `, ${INTERVAL_WORD[dataset.interval] ?? dataset.interval} candles` : ''}: ${info.bars.toLocaleString()} bars from ${date(info.first)} to ${date(info.last)}`
     : null;
 
   return (
@@ -291,9 +317,8 @@ export default function App() {
               <p className="mb-3 min-h-[19px] text-sm text-ink-mute" aria-live="polite">{loadNote ?? dataSummary ?? 'No data loaded yet'}</p>
               <DataPicker
                 busy={loadingData}
-                symbol={dataset?.symbol ?? 'BTCUSDT'}
-                interval={dataset?.interval ?? '1d'}
-                onBinance={loadFromBinance}
+                onCrypto={loadFromExchange}
+                onStock={loadFromStock}
                 onFile={async (name, text) => { if (await loadDataset({ label: name, csv: text, source: 'csv' })) track('data_csv'); }}
                 onSample={async () => { if (await loadDataset(sampleData())) track('data_sample'); }}
                 onError={(m) => notify(m, 'err')}

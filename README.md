@@ -2,7 +2,7 @@
 
 **A free, private strategy backtester that runs entirely in your browser.**
 Write trading rules in plain language, test them on years of crypto or stock prices in milliseconds,
-and find out honestly whether they would have worked. No sign-up, no server, and your data never leaves your device.
+and find out honestly whether they would have worked. No sign-up and no account. Your strategies and data never leave your device.
 
 **Live:** https://tapebench.vercel.app
 
@@ -38,8 +38,9 @@ locally, for free, at native speed.
   on a held-out period, then tells you in plain words whether the edge survived. A 2-D heatmap shows whether you've found
   a robust plateau or a lucky spike.
 - **Parallel optimization.** Parameter sweeps are split across a pool of Web Workers (one WASM instance each).
-- **Any data:** live Binance candles (fetched directly by the browser), or CSV exports from Yahoo Finance,
-  NSE/BSE, TradingView, Zerodha or Binance. Delimiter, column names, date format and row order are auto-detected.
+- **Any market:** crypto candles fetched directly by the browser from Coinbase, OKX or Binance.US; stocks, ETFs and
+  indices worldwide (Nifty 50, NSE/BSE via `.NS`/`.BO`, US equities) through a small edge relay; or CSV exports from
+  Yahoo Finance, NSE/BSE, TradingView, Zerodha or Binance. Delimiter, column names, date format and row order are auto-detected.
 - **Shareable links** that store the strategy in the URL fragment, which is never sent to any server.
 
 ![Optimizer with in-sample / out-of-sample check](docs/screenshot-optimize.png)
@@ -57,7 +58,9 @@ flowchart LR
     UI -- postMessage --> W1
     UI -- sweep slices --> W2
   end
-  Binance[(Binance public API)] -- klines over HTTPS --> UI
+  Exchanges[(Coinbase / OKX / Binance.US<br/>public APIs)] -- candles over HTTPS --> UI
+  Edge[Vercel Edge Function /api/chart<br/>whitelisted, cached] -- daily/weekly/hourly CSV --> UI
+  Yahoo[(Yahoo Finance)] --> Edge
   CSV[(Local CSV file)] --> UI
 ```
 
@@ -74,6 +77,7 @@ engine/                     C++20, no dependencies, builds native + wasm32-wasi
   cli/main.cpp              `tapebench run|sweep|check`
   tests/                    32 unit tests + an independent reference cross-check
   bench/                    micro-benchmarks
+api/chart.ts                Edge function: validated, cached stock-history relay (sees only the ticker)
 web/                        Vite + React + TypeScript + Tailwind
   src/engine/               WASM loader, worker protocol, worker-pool client
   e2e/smoke.py              Playwright end-to-end tests against the production build
@@ -124,10 +128,12 @@ In the browser, a 70-combination sweep over 2,500 daily bars finishes in about 4
 
 ## Security and privacy
 
-- No backend, no accounts, no database. There's nothing to breach.
+- No accounts and no database: there's no user data on a server to breach.
 - Strategies, uploaded files and results never leave the browser. CSV parsing happens in the WASM sandbox.
+- The one server-side piece, `/api/chart`, is a stateless relay for public stock prices. It accepts only a
+  regex-validated ticker and an enum interval, uses fixed upstream URLs (no SSRF surface), and is edge-cached.
 - Strict Content-Security-Policy: scripts only from the site itself (plus `'wasm-unsafe-eval'` for the engine),
-  network access only to Binance's public market-data API. `frame-ancestors 'none'`, `object-src 'none'`, HSTS,
+  network access only to the three exchanges' public market-data APIs and the site itself. `frame-ancestors 'none'`, `object-src 'none'`, HSTS,
   `nosniff`, and a locked-down Permissions-Policy. `vite preview` serves the same headers so CSP regressions are caught locally.
 - Untrusted input is bounded: 50 MB upload cap, 20k-character strategies, 200k-combination sweep cap,
   window lengths validated, no `eval`, and share links validated before use.

@@ -70,7 +70,7 @@ entry long when crossover(ema(close, fast), ema(close, slow))`}</Code>
           <h3 className="text-md font-semibold text-ink">Your data stays on your device</h3>
           <p className="mt-2">
             The backtesting engine is written in C++ and runs inside your browser as WebAssembly. Strategies, uploaded files and results
-            are never sent anywhere. Crypto prices are fetched straight from Binance's public API by your browser. Share links store
+            are never sent anywhere. Crypto prices are fetched by your browser straight from the exchange's public API (Coinbase, OKX or Binance.US). Stock prices come from Yahoo Finance through a small relay that only ever sees the ticker you typed. Share links store
             the strategy in the part of the URL after <code className="font-mono text-ink">#</code>, which browsers never send to a server.
             Anonymous usage counts (page views, which features were used) are collected without cookies.
           </p>

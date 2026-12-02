@@ -39,3 +39,31 @@ describe('verdict', () => {
     expect(verdictFor(run({ num_trades: 0 }, {})).headline).toBe('No trades were taken');
   });
 });
+
+import { yahooToCsv } from './yahoo';
+
+describe('yahoo chart conversion', () => {
+  const sample = {
+    chart: {
+      result: [{
+        meta: { gmtoffset: 19800, symbol: '^NSEI', currency: 'INR', longName: 'NIFTY 50' },
+        timestamp: [1795664700, 1795751100, 1796010300],
+        indicators: { quote: [{ open: [25873.2, 25839.25, null], high: [25974.9, 25909.1, null], low: [25733.5, 25565.9, null], close: [25884.5, 25607.2, null], volume: [385200, 316500, null] }] },
+      }],
+      error: null,
+    },
+  };
+  it('snaps daily bars to the exchange-local date and skips empty sessions', () => {
+    const out = yahooToCsv(sample, '1d');
+    expect(out.rows).toBe(2);
+    expect(out.name).toBe('NIFTY 50');
+    const first = out.csv.split('\n')[1].split(',');
+    // 1795664700 = 09:15 IST; the bar must land on that IST calendar date at 00:00 UTC.
+    expect(Number(first[0]) % 86400).toBe(0);
+    expect(new Date(Number(first[0]) * 1000).toISOString().slice(0, 10)).toBe(new Date((1795664700 + 19800) * 1000).toISOString().slice(0, 10));
+    expect(first[4]).toBe('25884.5');
+  });
+  it('surfaces provider errors', () => {
+    expect(() => yahooToCsv({ chart: { result: null, error: { code: 'Not Found', description: 'No data found, symbol may be delisted' } } }, '1d')).toThrow(/delisted/);
+  });
+});

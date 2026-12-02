@@ -66,7 +66,7 @@ async def main():
             rows.append(f'{d.strftime("%d-%b-%Y")},{c-0.5:.2f},{c+1:.2f},{c-1:.2f},{c:.2f},{1000+i}')
         csv = '\n'.join([rows[0]] + rows[1:][::-1])
         open('/tmp/nse.csv', 'w').write(csv)
-        await pg.click('text=Your CSV')
+        await pg.click('[role=tab]:has-text("Your CSV")')
         await pg.set_input_files('input[type=file]', '/tmp/nse.csv')
         last = (d0 + datetime.timedelta(days=299)).isoformat()
         await pg.wait_for_selector(f'text=/nse.csv: 300 bars from 2023-01-02 to {last}/', timeout=10000)
