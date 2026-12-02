@@ -1,0 +1,8 @@
+node_modules/
+dist/
+build*/
+engine/build*/
+.DS_Store
+*.log
+.gh-token*
+.env*
