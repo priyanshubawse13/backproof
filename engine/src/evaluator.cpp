@@ -1,9 +1,9 @@
-#include "tys/evaluator.hpp"
+#include "backproof/evaluator.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-#include "tys/indicators.hpp"
+#include "backproof/indicators.hpp"
 
 namespace tb {
 

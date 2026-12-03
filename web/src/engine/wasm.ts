@@ -2,7 +2,7 @@
 // The engine only needs three WASI imports (stdio plumbing pulled in by libc++),
 // which we stub: it never actually writes to a file descriptor.
 
-export interface TysExports {
+export interface BackproofExports {
   memory: WebAssembly.Memory;
   _initialize(): void;
   tb_alloc(n: number): number;
@@ -18,10 +18,10 @@ export interface TysExports {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export class TysWasm {
-  private constructor(private readonly ex: TysExports) {}
+export class BackproofWasm {
+  private constructor(private readonly ex: BackproofExports) {}
 
-  static async instantiate(source: BufferSource | Response | Promise<Response>): Promise<TysWasm> {
+  static async instantiate(source: BufferSource | Response | Promise<Response>): Promise<BackproofWasm> {
     let memory: WebAssembly.Memory | undefined;
     const wasi = {
       fd_close: () => 0,
@@ -44,10 +44,10 @@ export class TysWasm {
     } else {
       ({ instance } = await WebAssembly.instantiate(src, imports));
     }
-    const ex = instance.exports as unknown as TysExports;
+    const ex = instance.exports as unknown as BackproofExports;
     memory = ex.memory;
     ex._initialize();
-    return new TysWasm(ex);
+    return new BackproofWasm(ex);
   }
 
   private callJson<T>(fn: (...a: number[]) => number, ...strings: string[]): T {

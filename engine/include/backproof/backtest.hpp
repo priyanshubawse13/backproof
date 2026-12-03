@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-#include "tys/core.hpp"
-#include "tys/evaluator.hpp"
-#include "tys/lang.hpp"
+#include "backproof/core.hpp"
+#include "backproof/evaluator.hpp"
+#include "backproof/lang.hpp"
 
 namespace tb {
 

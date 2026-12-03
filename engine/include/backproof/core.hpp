@@ -1,4 +1,4 @@
-// Test Your Strategy — core types shared across the engine.
+// Backproof — core types shared across the engine.
 // The engine is built with -fno-exceptions so it can target WebAssembly
 // without a C++ exception runtime; fallible operations return Result<T>.
 #pragma once

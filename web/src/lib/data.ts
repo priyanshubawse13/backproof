@@ -179,7 +179,7 @@ export async function loadStock(rawSymbol: string, interval: StockInterval): Pro
     throw new Error(msg);
   }
   const csv = await res.text();
-  const name = decodeURIComponent(res.headers.get('x-tys-name') ?? '') || symbol;
+  const name = decodeURIComponent(res.headers.get('x-backproof-name') ?? '') || symbol;
   return { label: name === symbol ? symbol : `${name} (${symbol})`, csv, source: 'stock', symbol, interval };
 }
 

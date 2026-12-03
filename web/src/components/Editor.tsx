@@ -50,7 +50,7 @@ export const FUNCTIONS: [string, string][] = [
 ];
 const FN_SET = new Set(FUNCTIONS.map((f) => f[0]));
 
-const tysLang = StreamLanguage.define<{ inString: boolean }>({
+const backproofLang = StreamLanguage.define<{ inString: boolean }>({
   startState: () => ({ inString: false }),
   token(stream) {
     if (stream.eatSpace()) return null;
@@ -167,7 +167,7 @@ export default function Editor({ value, onChange, onRun, check }: Props) {
         highlightActiveLine(),
         bracketMatching(),
         closeBrackets(),
-        tysLang,
+        backproofLang,
         syntaxHighlighting(highlight),
         autocompletion({ override: [completions], icons: false }),
         lintGutter(),

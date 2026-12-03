@@ -1,5 +1,5 @@
-#include "tys/lang.hpp"
-#include "tys/evaluator.hpp"
+#include "backproof/lang.hpp"
+#include "backproof/evaluator.hpp"
 #include "test.hpp"
 
 using namespace tb;

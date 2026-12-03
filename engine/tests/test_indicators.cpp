@@ -2,8 +2,8 @@
 #include <random>
 
 #include "fixtures.hpp"
-#include "tys/evaluator.hpp"
-#include "tys/indicators.hpp"
+#include "backproof/evaluator.hpp"
+#include "backproof/indicators.hpp"
 #include "test.hpp"
 
 using namespace tb;

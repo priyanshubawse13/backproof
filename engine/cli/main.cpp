@@ -1,8 +1,8 @@
-// tys — command-line front end to the backtesting engine.
+// backproof — command-line front end to the backtesting engine.
 //
-//   tys run    <data.csv> <strategy.tys> [--opt "fee_bps=10;capital=10000"] [--json]
-//   tys sweep  <data.csv> <strategy.tys> [--opt "train=0.7;objective=sharpe"] [--threads N] [--top K] [--json]
-//   tys check  <strategy.tys>
+//   backproof run    <data.csv> <strategy.bp> [--opt "fee_bps=10;capital=10000"] [--json]
+//   backproof sweep  <data.csv> <strategy.bp> [--opt "train=0.7;objective=sharpe"] [--threads N] [--top K] [--json]
+//   backproof check  <strategy.bp>
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -13,10 +13,10 @@
 #include <string>
 #include <thread>
 
-#include "tys/api.hpp"
-#include "tys/backtest.hpp"
-#include "tys/lang.hpp"
-#include "tys/optimizer.hpp"
+#include "backproof/api.hpp"
+#include "backproof/backtest.hpp"
+#include "backproof/lang.hpp"
+#include "backproof/optimizer.hpp"
 
 namespace {
 
@@ -32,9 +32,9 @@ bool read_file(const std::string& path, std::string& out) {
 int usage() {
     std::fprintf(stderr,
                  "usage:\n"
-                 "  tys run   <data.csv> <strategy.tys> [--opt \"k=v;...\"] [--json]\n"
-                 "  tys sweep <data.csv> <strategy.tys> [--opt \"train=0.7;objective=sharpe\"] [--threads N] [--top K] [--json]\n"
-                 "  tys check <strategy.tys>\n");
+                 "  backproof run   <data.csv> <strategy.bp> [--opt \"k=v;...\"] [--json]\n"
+                 "  backproof sweep <data.csv> <strategy.bp> [--opt \"train=0.7;objective=sharpe\"] [--threads N] [--top K] [--json]\n"
+                 "  backproof check <strategy.bp>\n");
     return 2;
 }
 
@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
         auto t1 = std::chrono::steady_clock::now();
         const auto& m = r.metrics;
         const auto& b = r.benchmark;
-        std::printf("Test Your Strategy — %zu bars, %s → %s\n\n", session.bars.size(), fmt_date(session.bars.ts.front()).c_str(),
+        std::printf("Backproof — %zu bars, %s → %s\n\n", session.bars.size(), fmt_date(session.bars.ts.front()).c_str(),
                     fmt_date(session.bars.ts.back()).c_str());
         std::printf("  %-18s %13s %13s\n", "", "Strategy", "Buy & Hold");
         print_metric("Total return", m.total_return, b.total_return, true);
