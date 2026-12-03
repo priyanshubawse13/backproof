@@ -56,7 +56,7 @@ export function summarizeMarkets(rows: MarketRow[]) {
   let tone: 'gain' | 'caution' | 'loss' = 'loss';
   let text = 'No market produced any trades.';
   if (n) {
-    if (profitable / n >= 0.7 && beatHold / n < 0.5) { tone = 'caution'; text = `Made money on ${profitable} of ${n} markets, but simply buying and holding did better on ${n - beatHold} of them. The rule works in many places, it just doesn't add much.`; }
+    if (profitable / n >= 0.7 && beatHold / n < 0.5) { tone = 'caution'; text = `Made money on ${profitable} of ${n} markets, but simply buying and holding did better on ${beatHold === 0 ? 'all' : n - beatHold} of them. The rule works in many places, it just doesn't add much.`; }
     else if (profitable / n >= 0.7) { tone = 'gain'; text = `Made money on ${profitable} of ${n} markets and beat buying and holding on ${beatHold}. The rule isn't just a fluke of one chart.`; }
     else if (profitable / n >= 0.5) { tone = 'caution'; text = `Made money on ${profitable} of ${n} markets. Mixed: it may only suit some markets.`; }
     else { text = `Made money on only ${profitable} of ${n} markets. The result on your chart is likely luck.`; }

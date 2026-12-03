@@ -32,6 +32,7 @@ describe('summarizeMarkets', () => {
     const s = summarizeMarkets([row('A', 1, 2, 0.1), row('B', 1, 2, 0.1), row('C', 1, 0.5, 0.1), row('D', 1, 3, 0.1)]);
     expect(s.tone).toBe('caution');
     expect(s.text).toMatch(/buying and holding did better on 3 of them/);
+    expect(summarizeMarkets([row('A', 1, 2, 0.1), row('B', 1, 2, 0.1), row('C', 1, 3, 0.1)]).text).toMatch(/did better on all of them/);
   });
   it('calls it mixed at 50-69% and luck below that', () => {
     expect(summarizeMarkets([row('A', 1, 0, 0.1), row('B', -1, 0, -0.1)]).tone).toBe('caution');
