@@ -18,7 +18,7 @@ export default function Guide({ open, onClose }: { open: boolean; onClose: () =>
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && onClose()}
       className="m-0 ml-auto h-full max-h-none w-full max-w-2xl border-l border-paper-line bg-paper p-0 text-ink backdrop:bg-ink/30">
       <div className="sticky top-0 flex items-center justify-between border-b border-paper-line bg-paper px-6 py-4">
-        <h2 className="text-lg font-semibold">How Tapebench works</h2>
+        <h2 className="text-lg font-semibold">How it works</h2>
         <button className="btn-quiet h-8" onClick={onClose} autoFocus>Close</button>
       </div>
       <article className="space-y-8 px-6 py-6 text-[14.5px] leading-relaxed text-ink-soft">

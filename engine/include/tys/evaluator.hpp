@@ -13,8 +13,8 @@
 #include <string>
 #include <unordered_map>
 
-#include "tapebench/core.hpp"
-#include "tapebench/lang.hpp"
+#include "tys/core.hpp"
+#include "tys/lang.hpp"
 
 namespace tb {
 

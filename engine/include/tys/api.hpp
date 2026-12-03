@@ -4,8 +4,8 @@
 #include <string>
 #include <string_view>
 
-#include "tapebench/core.hpp"
-#include "tapebench/csv.hpp"
+#include "tys/core.hpp"
+#include "tys/csv.hpp"
 
 namespace tb::api {
 

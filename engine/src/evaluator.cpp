@@ -1,9 +1,9 @@
-#include "tapebench/evaluator.hpp"
+#include "tys/evaluator.hpp"
 
 #include <algorithm>
 #include <cstdio>
 
-#include "tapebench/indicators.hpp"
+#include "tys/indicators.hpp"
 
 namespace tb {
 

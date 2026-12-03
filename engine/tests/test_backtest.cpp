@@ -3,9 +3,9 @@
 #include <set>
 
 #include "fixtures.hpp"
-#include "tapebench/api.hpp"
-#include "tapebench/backtest.hpp"
-#include "tapebench/optimizer.hpp"
+#include "tys/api.hpp"
+#include "tys/backtest.hpp"
+#include "tys/optimizer.hpp"
 #include "test.hpp"
 
 using namespace tb;

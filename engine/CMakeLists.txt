@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(tapebench LANGUAGES CXX)
+project(tys LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,7 +12,7 @@ endif()
 
 option(TB_SANITIZE "Build with AddressSanitizer + UndefinedBehaviorSanitizer" OFF)
 
-add_library(tapebench_core
+add_library(tys_core
   src/csv.cpp
   src/lang.cpp
   src/indicators.cpp
@@ -20,29 +20,29 @@ add_library(tapebench_core
   src/backtest.cpp
   src/optimizer.cpp
   src/api.cpp)
-target_include_directories(tapebench_core PUBLIC include)
+target_include_directories(tys_core PUBLIC include)
 # The engine never throws: it targets WebAssembly without an exception runtime.
-target_compile_options(tapebench_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -fno-exceptions)
+target_compile_options(tys_core PRIVATE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wno-sign-conversion -fno-exceptions)
 
 find_package(Threads REQUIRED)
-target_link_libraries(tapebench_core PUBLIC Threads::Threads)
+target_link_libraries(tys_core PUBLIC Threads::Threads)
 
 if(TB_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
-  target_compile_options(tapebench_core PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
-  target_link_options(tapebench_core PUBLIC -fsanitize=address,undefined)
+  target_compile_options(tys_core PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(tys_core PUBLIC -fsanitize=address,undefined)
 endif()
 
-add_executable(tapebench cli/main.cpp)
-target_link_libraries(tapebench PRIVATE tapebench_core)
+add_executable(tys cli/main.cpp)
+target_link_libraries(tys PRIVATE tys_core)
 
-add_executable(tapebench_tests tests/test_main.cpp tests/test_csv.cpp tests/test_lang.cpp
+add_executable(tys_tests tests/test_main.cpp tests/test_csv.cpp tests/test_lang.cpp
                tests/test_indicators.cpp tests/test_backtest.cpp)
-target_link_libraries(tapebench_tests PRIVATE tapebench_core)
+target_link_libraries(tys_tests PRIVATE tys_core)
 
-add_executable(tapebench_bench bench/bench.cpp)
-target_link_libraries(tapebench_bench PRIVATE tapebench_core)
+add_executable(tys_bench bench/bench.cpp)
+target_link_libraries(tys_bench PRIVATE tys_core)
 
 enable_testing()
-add_test(NAME unit COMMAND tapebench_tests)
+add_test(NAME unit COMMAND tys_tests)

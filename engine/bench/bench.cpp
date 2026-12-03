@@ -1,4 +1,4 @@
-// Micro-benchmarks for the hot paths. Run: ./tapebench_bench [bars]
+// Micro-benchmarks for the hot paths. Run: ./tys_bench [bars]
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -6,10 +6,10 @@
 #include <thread>
 
 #include "../tests/fixtures.hpp"
-#include "tapebench/api.hpp"
-#include "tapebench/backtest.hpp"
-#include "tapebench/indicators.hpp"
-#include "tapebench/optimizer.hpp"
+#include "tys/api.hpp"
+#include "tys/backtest.hpp"
+#include "tys/indicators.hpp"
+#include "tys/optimizer.hpp"
 
 using clk = std::chrono::steady_clock;
 
@@ -27,7 +27,7 @@ double time_ms(F&& f, int reps = 5) {
 int main(int argc, char** argv) {
     const std::size_t n = argc > 1 ? static_cast<std::size_t>(std::atoll(argv[1])) : 1'000'000;
     tb::Bars b = tbt::random_bars(n, 1);
-    std::printf("Tapebench benchmarks — %zu bars (best of 5)\n\n", n);
+    std::printf("Test Your Strategy benchmarks — %zu bars (best of 5)\n\n", n);
 
     volatile double sink = 0;
     auto per_bar = [&](double ms) { return ms * 1e6 / static_cast<double>(n); };

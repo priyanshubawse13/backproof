@@ -1,10 +1,10 @@
 {
-  "name": "tapebench-web",
+  "name": "testyourstrategy-web",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "wasm": "../scripts/build-wasm.sh public/tapebench.wasm",
+    "wasm": "../scripts/build-wasm.sh public/tys.wasm",
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",

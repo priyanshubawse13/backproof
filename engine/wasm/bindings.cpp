@@ -8,7 +8,7 @@
 #include <string>
 #include <string_view>
 
-#include "tapebench/api.hpp"
+#include "tys/api.hpp"
 
 #define TB_EXPORT(name) extern "C" __attribute__((export_name(#name), visibility("default")))
 

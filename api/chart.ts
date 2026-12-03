@@ -24,7 +24,7 @@ export default async function handler(req: Request): Promise<Response> {
   const upstream = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${yahooQuery(interval, Date.now() / 1000)}`;
   let res: Response;
   try {
-    res = await fetch(upstream, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tapebench/1.0; +https://tapebench.vercel.app)', accept: 'application/json' } });
+    res = await fetch(upstream, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; TestYourStrategy/1.0; +https://testyourstrategy.vercel.app)', accept: 'application/json' } });
   } catch {
     return json(502, 'Price provider is unreachable. Try again shortly or upload a CSV.');
   }
@@ -37,8 +37,8 @@ export default async function handler(req: Request): Promise<Response> {
     return new Response(out.csv, {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'x-tapebench-name': encodeURIComponent(out.name).slice(0, 200),
-        'x-tapebench-currency': out.currency.slice(0, 8),
+        'x-tys-name': encodeURIComponent(out.name).slice(0, 200),
+        'x-tys-currency': out.currency.slice(0, 8),
         // Edge-cache per symbol so repeated loads don't hit the upstream.
         'cache-control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
       },

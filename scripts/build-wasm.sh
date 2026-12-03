@@ -3,7 +3,7 @@
 # Requires: pip install ziglang   (no Emscripten needed)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${1:-$ROOT/web/public/tapebench.wasm}"
+OUT="${1:-$ROOT/web/public/tys.wasm}"
 ZIG="${ZIG:-python3 -m ziglang}"
 mkdir -p "$(dirname "$OUT")"
 $ZIG c++ -target wasm32-wasi -std=c++20 -O3 -flto -fno-exceptions -fno-rtti -DNDEBUG \

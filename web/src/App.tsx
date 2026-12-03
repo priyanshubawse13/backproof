@@ -15,7 +15,7 @@ import { initAnalytics, track } from './lib/analytics';
 import { date } from './lib/format';
 
 const MAX_SRC = 20000;
-const GITHUB_URL = 'https://github.com/priyanshubawse13/tapebench';
+const GITHUB_URL = 'https://github.com/priyanshubawse13/testyourstrategy';
 
 let engineSingleton: EngineClient | null = null;
 const engine = () => (engineSingleton ??= new EngineClient());
@@ -255,7 +255,7 @@ export default function App() {
     const blob = new Blob([tradesToCsv(result)], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'tapebench-trades.csv';
+    a.download = 'strategy-trades.csv';
     a.click();
     URL.revokeObjectURL(a.href);
     track('trades_exported');
@@ -268,9 +268,9 @@ export default function App() {
   return (
     <div className="flex h-full flex-col">
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-paper-line bg-paper-raised px-4 lg:px-6">
-        <a href="./" className="flex items-center gap-2.5" aria-label="Tapebench home">
+        <a href="./" className="flex items-center gap-2.5" aria-label="Test Your Strategy home">
           <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#14213D" /><path d="M6 22 L12 14 L17 18 L26 8" stroke="#EEF1F5" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <span className="text-md font-semibold tracking-[-0.01em]">Tapebench</span>
+          <span className="text-md font-semibold tracking-[-0.01em]">Test Your Strategy</span>
         </a>
         <p className="hidden text-sm text-ink-mute md:block">Test trading rules on years of prices, privately in your browser.</p>
         <nav className="ml-auto flex items-center gap-1.5">

@@ -12,9 +12,9 @@
 #include <string>
 #include <vector>
 
-#include "tapebench/core.hpp"
-#include "tapebench/evaluator.hpp"
-#include "tapebench/lang.hpp"
+#include "tys/core.hpp"
+#include "tys/evaluator.hpp"
+#include "tys/lang.hpp"
 
 namespace tb {
 

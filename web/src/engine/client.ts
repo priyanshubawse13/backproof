@@ -54,7 +54,7 @@ export class EngineClient {
   private csv: string | null = null;
   private readonly wasmUrl: string;
 
-  constructor(wasmUrl = new URL('tapebench.wasm', document.baseURI).href) {
+  constructor(wasmUrl = new URL('tys.wasm', document.baseURI).href) {
     this.wasmUrl = wasmUrl;
     this.main = new WorkerHandle(wasmUrl);
   }

@@ -2,7 +2,7 @@
 // depends on inputs[0..i]) and O(n); warm-up periods are NaN.
 #pragma once
 
-#include "tapebench/core.hpp"
+#include "tys/core.hpp"
 
 namespace tb::ind {
 

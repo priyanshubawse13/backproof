@@ -26,12 +26,12 @@ jobs:
       - name: Build
         run: cmake --build engine/build -j
       - name: Unit tests
-        run: engine/build/tapebench_tests
+        run: engine/build/tys_tests
       - name: Cross-check against independent reference
-        run: python3 engine/tests/reference/crosscheck.py engine/build/tapebench 40
+        run: python3 engine/tests/reference/crosscheck.py engine/build/tys 40
       - name: Benchmark (smoke)
         if: matrix.sanitize == 'OFF'
-        run: engine/build/tapebench_bench 200000
+        run: engine/build/tys_bench 200000
 
   web:
     name: WebAssembly + web app
@@ -45,7 +45,7 @@ jobs:
       - name: Install toolchain
         run: pip install ziglang==0.17.1 playwright==1.63.0
       - name: Build WASM engine
-        run: ./scripts/build-wasm.sh web/public/tapebench.wasm
+        run: ./scripts/build-wasm.sh web/public/tys.wasm
       - name: Install, typecheck, unit test, build
         working-directory: web
         run: |

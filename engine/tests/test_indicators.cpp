@@ -2,8 +2,8 @@
 #include <random>
 
 #include "fixtures.hpp"
-#include "tapebench/evaluator.hpp"
-#include "tapebench/indicators.hpp"
+#include "tys/evaluator.hpp"
+#include "tys/indicators.hpp"
 #include "test.hpp"
 
 using namespace tb;

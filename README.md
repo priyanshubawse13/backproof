@@ -1,12 +1,12 @@
-# Tapebench
+# Test Your Strategy
 
 **A free, private strategy backtester that runs entirely in your browser.**
 Write trading rules in plain language, test them on years of crypto or stock prices in milliseconds,
 and find out honestly whether they would have worked. No sign-up and no account. Your strategies and data never leave your device.
 
-**Live:** https://tapebench.vercel.app
+**Live:** https://testyourstrategy.vercel.app
 
-![Tapebench: a Donchian breakout strategy backtested against buy & hold](docs/screenshot.png)
+![Test Your Strategy: a Donchian breakout strategy backtested against buy & hold](docs/screenshot.png)
 
 ```
 param entry_len = 20 in 10..60 step 10
@@ -20,7 +20,7 @@ trailing_stop 12%
 ## Why
 
 Retail traders mostly test ideas in one of two ways: eyeballing charts, or paid platforms that lock
-backtesting behind subscriptions and upload your data to their servers. Tapebench is a third option.
+backtesting behind subscriptions and upload your data to their servers. Test Your Strategy is a third option.
 It's a real event-driven backtesting engine written in C++20 and compiled to WebAssembly, so it runs
 locally, for free, at native speed.
 
@@ -74,7 +74,7 @@ engine/                     C++20, no dependencies, builds native + wasm32-wasi
   src/optimizer.cpp         grid search, mixed-radix decoding, IS/OOS split, std::thread pool
   src/api.cpp               JSON-in/JSON-out facade shared by the CLI and the WASM build
   wasm/bindings.cpp         C ABI exports; OHLCV columns exposed zero-copy to JS
-  cli/main.cpp              `tapebench run|sweep|check`
+  cli/main.cpp              `tys run|sweep|check`
   tests/                    32 unit tests + an independent reference cross-check
   bench/                    micro-benchmarks
 api/chart.ts                Edge function: validated, cached stock-history relay (sees only the ticker)
@@ -113,7 +113,7 @@ Backtests that flatter you are worse than useless, so correctness is tested from
 
 ## Performance
 
-`engine/build/tapebench_bench 1000000` (1M bars, measured on a 2-vCPU cloud VM):
+`engine/build/tys_bench 1000000` (1M bars, measured on a 2-vCPU cloud VM):
 
 | Operation | Time | Per bar |
 | --- | --- | --- |
@@ -142,18 +142,18 @@ In the browser, a 70-combination sweep over 2,500 daily bars finishes in about 4
 ## Running locally
 
 ```bash
-# Engine: build, test, benchmark
+# Engine: build, test, benchmark (the command-line tool is `tys`, short for Test Your Strategy)
 cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release
 cmake --build engine/build -j
-engine/build/tapebench_tests
-python3 engine/tests/reference/crosscheck.py engine/build/tapebench
-engine/build/tapebench run examples/synthetic_daily.csv examples/golden_cross.tb
-engine/build/tapebench sweep examples/synthetic_daily.csv examples/golden_cross.tb --opt "train=0.7"
+engine/build/tys_tests
+python3 engine/tests/reference/crosscheck.py engine/build/tys
+engine/build/tys run examples/synthetic_daily.csv examples/golden_cross.tys
+engine/build/tys sweep examples/synthetic_daily.csv examples/golden_cross.tys --opt "train=0.7"
 
 # Web app (needs: pip install ziglang)
 cd web
 npm ci
-npm run wasm        # compiles engine/ to public/tapebench.wasm
+npm run wasm        # compiles engine/ to public/tys.wasm
 npm run dev
 ```
 

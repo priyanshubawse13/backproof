@@ -2,7 +2,7 @@
 // The engine only needs three WASI imports (stdio plumbing pulled in by libc++),
 // which we stub: it never actually writes to a file descriptor.
 
-export interface TapebenchExports {
+export interface TysExports {
   memory: WebAssembly.Memory;
   _initialize(): void;
   tb_alloc(n: number): number;
@@ -18,10 +18,10 @@ export interface TapebenchExports {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export class TapebenchWasm {
-  private constructor(private readonly ex: TapebenchExports) {}
+export class TysWasm {
+  private constructor(private readonly ex: TysExports) {}
 
-  static async instantiate(source: BufferSource | Response | Promise<Response>): Promise<TapebenchWasm> {
+  static async instantiate(source: BufferSource | Response | Promise<Response>): Promise<TysWasm> {
     let memory: WebAssembly.Memory | undefined;
     const wasi = {
       fd_close: () => 0,
@@ -44,10 +44,10 @@ export class TapebenchWasm {
     } else {
       ({ instance } = await WebAssembly.instantiate(src, imports));
     }
-    const ex = instance.exports as unknown as TapebenchExports;
+    const ex = instance.exports as unknown as TysExports;
     memory = ex.memory;
     ex._initialize();
-    return new TapebenchWasm(ex);
+    return new TysWasm(ex);
   }
 
   private callJson<T>(fn: (...a: number[]) => number, ...strings: string[]): T {

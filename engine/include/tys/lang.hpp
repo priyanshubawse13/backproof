@@ -1,4 +1,4 @@
-// The Tapebench strategy language: lexer, AST and Pratt parser.
+// The strategy language: lexer, AST and Pratt parser.
 //
 //   # Golden cross with an RSI filter
 //   param fast = 20 in 5..50 step 5
@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-#include "tapebench/core.hpp"
+#include "tys/core.hpp"
 
 namespace tb {
 

@@ -1,4 +1,4 @@
-// Converts a Yahoo Finance v8 chart response into Tapebench CSV.
+// Converts a Yahoo Finance v8 chart response into the engine's CSV format.
 // Shared by the edge proxy (api/chart.ts) and unit tests.
 
 export const STOCK_INTERVALS = { '1d': 'max', '1wk': 'max', '1h': '730d' } as const;

@@ -3,7 +3,7 @@
 #include <cstdint>
 #include <random>
 
-#include "tapebench/core.hpp"
+#include "tys/core.hpp"
 
 namespace tbt {
 

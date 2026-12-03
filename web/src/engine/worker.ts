@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 // Each worker owns one engine instance (and one copy of the dataset). The UI
 // thread never blocks: runs and sweeps happen here, sweeps fan out across workers.
-import { TapebenchWasm } from './wasm';
+import { TysWasm } from './wasm';
 
 type Req =
   | { id: number; type: 'init'; wasmUrl: string }
@@ -10,7 +10,7 @@ type Req =
   | { id: number; type: 'run'; src: string; options: string }
   | { id: number; type: 'sweep'; src: string; options: string };
 
-let engine: TapebenchWasm | null = null;
+let engine: TysWasm | null = null;
 
 self.onmessage = async (ev: MessageEvent<Req>) => {
   const msg = ev.data;
@@ -18,7 +18,7 @@ self.onmessage = async (ev: MessageEvent<Req>) => {
     (self as unknown as Worker).postMessage({ id: msg.id, ok: true, payload }, transfer);
   try {
     if (msg.type === 'init') {
-      engine = await TapebenchWasm.instantiate(fetch(msg.wasmUrl));
+      engine = await TysWasm.instantiate(fetch(msg.wasmUrl));
       reply(true);
       return;
     }

@@ -1,5 +1,5 @@
-#include "tapebench/lang.hpp"
-#include "tapebench/evaluator.hpp"
+#include "tys/lang.hpp"
+#include "tys/evaluator.hpp"
 #include "test.hpp"
 
 using namespace tb;

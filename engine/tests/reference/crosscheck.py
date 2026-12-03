@@ -5,7 +5,7 @@ signals on bar close, fills at next open with slippage, fees per side on notiona
 stop-loss / take-profit checked intrabar with gap handling, stop-first tie-break.
 Runs the CLI with --json on randomised data and compares trades and final equity.
 
-Usage: python3 crosscheck.py path/to/tapebench [iterations]
+Usage: python3 crosscheck.py path/to/tys [iterations]
 """
 import json, math, random, subprocess, sys, tempfile, os
 
@@ -79,8 +79,8 @@ def main():
                f"stop_loss {sl*100:g}%\ntake_profit {tp*100:g}%\n")
         with tempfile.TemporaryDirectory() as d:
             open(os.path.join(d, 'd.csv'), 'w').write('time,open,high,low,close,volume\n' + '\n'.join(rows))
-            open(os.path.join(d, 's.tb'), 'w').write(src)
-            out = subprocess.run([exe, 'run', os.path.join(d, 'd.csv'), os.path.join(d, 's.tb'), '--json',
+            open(os.path.join(d, 's.tys'), 'w').write(src)
+            out = subprocess.run([exe, 'run', os.path.join(d, 'd.csv'), os.path.join(d, 's.tys'), '--json',
                                   '--opt', f'capital={capital};fee_bps={fee_bps};slippage_bps={slip_bps};max_points=200000'],
                                  capture_output=True, text=True, check=True).stdout
         eng = json.loads(out)
