@@ -22,11 +22,16 @@ describe('summarizeMarkets', () => {
 
   it('counts wins, failures and markets with no trades, and takes the median yearly return', () => {
     const s = summarizeMarkets([
-      row('A', 0.5, 1, 0.04), row('B', -0.1, 0.2, -0.01), row('C', 0.3, 0.1, 0.03), row('D', 0.2, 0.5, 0.02),
+      row('A', 0.5, 0.1, 0.04), row('B', -0.1, 0.2, -0.01), row('C', 0.3, 0.1, 0.03), row('D', 0.2, 0.5, 0.02),
       row('E', 0, 0, 0, 0), { symbol: 'F', ok: false, error: 'not found' },
     ]);
-    expect(s).toMatchObject({ tested: 4, failed: 1, noTrades: 1, profitable: 3, beatHold: 1, tone: 'gain' });
+    expect(s).toMatchObject({ tested: 4, failed: 1, noTrades: 1, profitable: 3, beatHold: 2, tone: 'gain' });
     expect(s.medianCagr).toBeCloseTo(0.025, 10);
+  });
+  it("doesn't call it a win when buying and holding did better almost everywhere", () => {
+    const s = summarizeMarkets([row('A', 1, 2, 0.1), row('B', 1, 2, 0.1), row('C', 1, 0.5, 0.1), row('D', 1, 3, 0.1)]);
+    expect(s.tone).toBe('caution');
+    expect(s.text).toMatch(/buying and holding did better on 3 of them/);
   });
   it('calls it mixed at 50-69% and luck below that', () => {
     expect(summarizeMarkets([row('A', 1, 0, 0.1), row('B', -1, 0, -0.1)]).tone).toBe('caution');

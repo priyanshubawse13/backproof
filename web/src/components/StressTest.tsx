@@ -263,7 +263,8 @@ function OtherMarkets({ check, src, costOptions, engine }: Props) {
         setRows([...out]);
       }
     };
-    await Promise.all([worker(), worker()]);
+    // Crypto exchanges rate-limit hard and each coin takes ~17 requests, so fetch those one at a time.
+    await Promise.all(list[0]?.crypto ? [worker()] : [worker(), worker()]);
     setBusy(false);
     track('markets_run', basket);
   };
@@ -296,7 +297,7 @@ function OtherMarkets({ check, src, costOptions, engine }: Props) {
         <div className="mt-3">
           <Verdict tone={sum.tone}>
             {sum.text}
-            {sum.tested > 0 && ` Beat buy-and-hold on ${sum.beatHold} of ${sum.tested}. Median yearly return ${signedPct(sum.medianCagr)}.`}
+            {sum.tested > 0 && ` Median yearly return ${signedPct(sum.medianCagr)}.`}
           </Verdict>
         </div>
       )}

@@ -8,7 +8,7 @@ export interface Verdict {
   tone: Tone;
 }
 
-const pts = (v: number) => `${Math.abs(v * 100).toFixed(Math.abs(v) < 0.1 ? 1 : 0)} percentage points`;
+const pts = (v: number) => `${Math.abs(v * 100).toLocaleString('en-US', { maximumFractionDigits: Math.abs(v) < 0.1 ? 1 : 0, minimumFractionDigits: Math.abs(v) < 0.1 ? 1 : 0 })} percentage points`;
 
 function riskClause(s: Metrics, b: Metrics): string {
   const sd = Math.abs(s.max_drawdown), bd = Math.abs(b.max_drawdown);

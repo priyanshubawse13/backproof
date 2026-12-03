@@ -32,7 +32,8 @@ export function intervalSeconds(i: Interval): number {
   return n * (unit === 'm' ? 60 : unit === 'h' ? 3600 : unit === 'd' ? 86400 : 7 * 86400);
 }
 
-async function getJson(url: string): Promise<unknown> {
+/** GET a JSON API, waiting and retrying when the exchange says we're asking too often. */
+async function getJson(url: string, attempt = 0): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch(url);
@@ -43,6 +44,10 @@ async function getJson(url: string): Promise<unknown> {
   let body: unknown = null;
   try { body = JSON.parse(text); } catch { /* non-JSON error page */ }
   if (!res.ok) {
+    if (res.status === 429 && attempt < 4) {
+      await sleep(1000 * 2 ** attempt);
+      return getJson(url, attempt + 1);
+    }
     const msg = (body as { message?: string; msg?: string } | null)?.message ?? (body as { msg?: string } | null)?.msg;
     throw new Error(msg || `HTTP ${res.status}`);
   }
