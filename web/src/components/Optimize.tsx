@@ -24,7 +24,7 @@ interface Props {
 export default function Optimize({ check, result, running, progress, onRun, onApply }: Props) {
   const [objective, setObjective] = useState<Objective>('sharpe');
   const [train, setTrain] = useState(70);
-  const ranged = check?.params.filter((p) => p.has_range) ?? [];
+  const ranged = check?.params?.filter((p) => p.has_range) ?? [];
   const combos = check?.combos ?? 0;
 
   const fmtObj = (row: SweepRow, seg: 'is' | 'oos') => {

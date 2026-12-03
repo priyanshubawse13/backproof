@@ -26,7 +26,11 @@ export type EventName =
   | 'share_link_opened'
   | 'params_applied'
   | 'trades_exported'
-  | 'guide_opened';
+  | 'guide_opened'
+  | 'builder_used'
+  | 'montecarlo_viewed'
+  | 'walkforward_run'
+  | 'markets_run';
 
 let started = false;
 

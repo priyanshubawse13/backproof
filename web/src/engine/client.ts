@@ -7,6 +7,7 @@ class WorkerHandle {
   readonly worker: Worker;
   ready: Promise<unknown>;
   loadedCsv: string | null = null;
+  busy = false;
 
   constructor(wasmUrl: string) {
     this.worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
@@ -51,6 +52,7 @@ export function objectiveValue(row: SweepRow, objective: Objective, segment: 'is
 export class EngineClient {
   private main: WorkerHandle;
   private pool: WorkerHandle[] = [];
+  private side: WorkerHandle[] = [];
   private csv: string | null = null;
   private readonly wasmUrl: string;
 
@@ -78,6 +80,22 @@ export class EngineClient {
   async run(src: string, options: string): Promise<RunResult> {
     await this.main.ready;
     return this.main.call<RunResult>({ type: 'run', src, options });
+  }
+
+  /**
+   * Runs a backtest on other data without disturbing the loaded data set: each call uses one of
+   * two side workers, which load the given CSV themselves.
+   */
+  async runOn(csv: string, src: string, options: string): Promise<RunResult> {
+    while (this.side.length < 2) this.side.push(new WorkerHandle(this.wasmUrl));
+    const w = this.side.find((x) => !x.busy) ?? this.side[0];
+    w.busy = true;
+    try {
+      await w.ensureLoaded(csv);
+      return await w.call<RunResult>({ type: 'run', src, options });
+    } finally {
+      w.busy = false;
+    }
   }
 
   /** Splits the parameter grid across up to N workers and merges the ranked results. */

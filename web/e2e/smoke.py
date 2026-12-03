@@ -31,7 +31,40 @@ async def main():
         await pg.wait_for_selector('text=Total return', timeout=20000)
         check(True, 'initial backtest renders')
 
-        # 1. Optimizer -> "Use these" rewrites params and re-runs
+        # 0. Beginners start in the menus; changing a menu re-writes the code
+        check(await pg.get_attribute('[role=radio]:has-text("Menus")', 'aria-checked') == 'true', 'new visitors start in the menus')
+        await pg.fill('input[aria-label="Second value: length in bars"] >> nth=0', '20')
+        await pg.wait_for_selector('text=Settings changed. Run again', timeout=3000)
+        await pg.click('button:has-text("Run backtest")')
+        await pg.wait_for_timeout(800)
+        await pg.click('[role=radio]:has-text("Code")')
+        txt = await editor_text(pg)
+        check('crossover(close, sma(close, 20))' in txt, 'menu change shows up in the code')
+        check(await pg.is_enabled('button:has-text("Run backtest")'), 'builder code compiles')
+        await pg.click('[role=radio]:has-text("Menus")')
+        await pg.click('button:has-text("Remove") >> nth=0')
+        await pg.wait_for_selector('text=Add at least one condition for when to buy.', timeout=3000)
+        check(True, 'empty entry explained in plain words')
+        await pg.click('button:has-text("+ Add a condition") >> nth=0')
+        await pg.click('[role=radio]:has-text("Code")')
+        await set_editor(pg, (await editor_text(pg)) + '# my note\n')
+        await pg.click('[role=radio]:has-text("Menus")')
+        await pg.wait_for_selector('text=/written in code, so the menus/', timeout=3000)
+        check(True, 'hand-edited code locks the menus with an explanation')
+        await pg.click('button:has-text("Start over in menus")')
+        await pg.wait_for_selector('text=Buy when all of these are true', timeout=3000)
+        check(True, 'start over in menus restores the builder')
+        await pg.wait_for_timeout(800)
+
+        # 0b. Stress test: bad-luck numbers appear without pressing anything
+        await pg.click('#tab-stress')
+        await pg.wait_for_selector('text=Worst fall, 1-in-20 bad luck', timeout=5000)
+        check(True, 'Monte Carlo card renders')
+        check(await pg.is_visible("text=There's nothing to tune yet"), 'walk-forward explains it needs ranges')
+
+        # 1. Optimizer (template with ranged params)
+        await pg.select_option('select[aria-label="Start from a template"]', 'golden-cross')
+        await pg.wait_for_timeout(1200)
         await pg.click('#tab-optimize')
         await pg.click('text=/Test \\d+ combinations/')
         await pg.wait_for_selector('text=Use these', timeout=20000)
@@ -40,6 +73,36 @@ async def main():
         await pg.wait_for_timeout(800)
         txt = await editor_text(pg)
         check(f'param fast = {first} in' in txt, f'"Use these" set fast = {first}')
+
+        # 1b. Walk-forward on the template
+        await pg.click('#tab-stress')
+        await pg.click('button:has-text("Run walk-forward")')
+        await pg.wait_for_selector('text=Unseen stretches that made money', timeout=60000)
+        n = await pg.evaluate("[...document.querySelectorAll('section')].find(s => s.innerText.startsWith('Walk-forward')).querySelectorAll('tbody tr').length")
+        check(n == 4, f'walk-forward ran 4 rounds ({n})')
+
+        # 1c. Other markets, with the stock service mocked: three good tickers and one unknown
+        import random
+        def fake_csv(seed):
+            rnd = random.Random(seed); px = 100.0; out = ['time,open,high,low,close,volume']; t = 1262304000
+            for i in range(1500):
+                px *= 1 + rnd.gauss(0.0004, 0.015); out.append(f'{t + i*86400},{px:.4f},{px*1.01:.4f},{px*0.99:.4f},{px:.4f},1000')
+            return '\n'.join(out) + '\n'
+        async def chart(route):
+            sym = route.request.url.split('symbol=')[1].split('&')[0]
+            if sym == 'ZZZ':
+                await route.fulfill(status=404, content_type='application/json', body='{"error":"No stock called ZZZ"}')
+            else:
+                await route.fulfill(status=200, content_type='text/csv', body=fake_csv(sym))
+        await pg.route('**/api/chart**', chart)
+        await pg.select_option('#mk-basket', 'custom')
+        await pg.fill('#mk-custom', 'aaa, BBB ccc zzz')
+        await pg.click('button:has-text("Run on these markets")')
+        await pg.wait_for_selector('button:has-text("Run on these markets"):not([disabled])', timeout=30000)
+        body = await pg.evaluate("[...document.querySelectorAll('section')].find(s => s.innerText.startsWith('Other markets')).innerText")
+        check('No stock called ZZZ' in body, 'unknown ticker shows its error in its row')
+        check(' of 3 markets' in body, 'verdict counts the 3 markets that ran')
+        await pg.unroute('**/api/chart**')
 
         # 2. Syntax error shows line-numbered message and disables Run
         await set_editor(pg, 'entry long when close > \n')
@@ -106,6 +169,11 @@ async def main():
         await m.wait_for_selector('text=Total return', timeout=20000)
         sw = await m.evaluate('document.documentElement.scrollWidth')
         check(sw <= 390, f'no sideways scroll at 390px (scrollWidth={sw})')
+        await m.click('#tab-stress')
+        await m.wait_for_selector('text=Worst fall, 1-in-20 bad luck', timeout=5000)
+        sw = await m.evaluate('document.documentElement.scrollWidth')
+        check(sw <= 390, f'stress tab: no sideways scroll at 390px (scrollWidth={sw})')
+        await m.screenshot(path='/tmp/m-stress.png', full_page=True)
 
         check(not errors, f'no page errors or CSP violations {errors[:3]}')
         await b.close()

@@ -7,9 +7,12 @@ import { EquityChart, PriceChart } from './components/Charts';
 import { EmptyState, MonthlyTable, StatsGrid, TradesTable, VerdictBlock, Warnings, tradesToCsv } from './components/Results';
 import Optimize from './components/Optimize';
 import Guide from './components/Guide';
+import RuleBuilder from './components/RuleBuilder';
+import StressTest from './components/StressTest';
+import { DEFAULT_RULES, fromCode, isBuilderCode, toCode, type Rules } from './lib/rules';
 import { EXCHANGES, loadCrypto, loadStock, sampleData, type DataSet, type Exchange, type Interval } from './lib/data';
 import type { StockInterval } from './lib/yahoo';
-import { DEFAULT_TEMPLATE, TEMPLATES } from './lib/templates';
+import { TEMPLATES } from './lib/templates';
 import { decodeShare, encodeShare, storage } from './lib/share';
 import { initAnalytics, track } from './lib/analytics';
 import { date } from './lib/format';
@@ -20,12 +23,13 @@ const GITHUB_URL = 'https://github.com/priyanshubawse13/backproof';
 let engineSingleton: EngineClient | null = null;
 const engine = () => (engineSingleton ??= new EngineClient());
 
-type Tab = 'equity' | 'price' | 'trades' | 'monthly' | 'optimize';
+type Tab = 'equity' | 'price' | 'trades' | 'monthly' | 'stress' | 'optimize';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'equity', label: 'Equity' },
   { id: 'price', label: 'Price and trades' },
   { id: 'trades', label: 'Trade list' },
   { id: 'monthly', label: 'Monthly returns' },
+  { id: 'stress', label: 'Stress test' },
   { id: 'optimize', label: 'Optimize' },
 ];
 
@@ -39,7 +43,11 @@ function toUnixDay(d: string, endOfDay = false): number | null {
 
 export default function App() {
   const shared = useMemo(() => decodeShare(window.location.hash), []);
-  const [src, setSrc] = useState(() => (shared?.src ?? storage.get('tb.src') ?? DEFAULT_TEMPLATE.src).slice(0, MAX_SRC));
+  // New visitors start in the menus; returning ones get whatever they left behind.
+  const [src, setSrc] = useState(() => (shared?.src ?? storage.get('tb.src') ?? toCode(DEFAULT_RULES)).slice(0, MAX_SRC));
+  const [mode, setMode] = useState<'menus' | 'code'>(() => (isBuilderCode(src) ? 'menus' : 'code'));
+  const builderRules = useMemo(() => fromCode(src), [src]);
+  const builderTracked = useRef(false);
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [dataset, setDataset] = useState<DataSet | null>(null);
   const [info, setInfo] = useState<LoadResult | null>(null);
@@ -79,6 +87,8 @@ export default function App() {
     if (t !== null) parts.push(`to=${t}`);
     return parts.join(';');
   }, []);
+
+  const costOptions = useCallback(() => options().split(';').filter((p) => !p.startsWith('from=') && !p.startsWith('to=')).join(';'), [options]);
 
   const runBacktest = useCallback(async () => {
     setRunning(true);
@@ -193,9 +203,33 @@ export default function App() {
     return c.ok ? null : c.error ?? null;
   }, []);
 
+  // The editor checks the code as you type; in the menus nothing does, so check here.
+  useEffect(() => {
+    if (mode !== 'menus') return;
+    const id = window.setTimeout(() => { lint(src); }, 150);
+    return () => window.clearTimeout(id);
+  }, [mode, src, lint]);
+
+  const onRulesChange = (r: Rules) => {
+    const code = toCode(r);
+    setSrc(code);
+    state.current.src = code;
+    setStale(true);
+    setTemplate('');
+    setSweep(null);
+    if (!builderTracked.current) { builderTracked.current = true; track('builder_used'); }
+  };
+
+  const startInMenus = () => {
+    onRulesChange(DEFAULT_RULES);
+    setMode('menus');
+    if (info?.ok) runBacktest();
+  };
+
   const pickTemplate = (id: string) => {
     const t = TEMPLATES.find((x) => x.id === id);
     if (!t) return;
+    setMode('code');
     setTemplate(id);
     setSrc(t.src);
     state.current.src = t.src;
@@ -297,9 +331,35 @@ export default function App() {
                 </select>
               </div>
               {template && <p className="mb-2 text-sm text-ink-mute">{TEMPLATES.find((t) => t.id === template)?.blurb}</p>}
-              <div className="h-[340px] overflow-hidden rounded border border-paper-line lg:h-[380px]">
-                <Editor value={src} onChange={onSrcChange} onRun={runBacktest} check={lint} />
+              <div role="radiogroup" aria-label="How to write the strategy" className="mb-2 inline-flex rounded border border-paper-line bg-paper-raised p-0.5 text-sm">
+                {(['menus', 'code'] as const).map((m) => (
+                  <button key={m} role="radio" aria-checked={mode === m} onClick={() => setMode(m)}
+                    className={`press rounded-sm px-3 py-1 font-medium ${mode === m ? 'bg-ink text-white' : 'text-ink-mute hover:text-ink'}`}>
+                    {m === 'menus' ? 'Menus' : 'Code'}
+                  </button>
+                ))}
               </div>
+              {mode === 'menus' ? (
+                builderRules ? (
+                  <RuleBuilder rules={builderRules} onChange={onRulesChange} />
+                ) : (
+                  <div className="rounded border border-paper-line bg-paper-raised p-4 text-sm">
+                    <p className="text-ink">This strategy was written in code, so the menus can't show it.</p>
+                    <p className="mt-1 text-ink-mute">Keep editing it under Code, or start a new one here. Starting over replaces the current code.</p>
+                    <div className="mt-3 flex gap-2">
+                      <button className="btn-primary h-8" onClick={startInMenus}>Start over in menus</button>
+                      <button className="btn-quiet h-8" onClick={() => setMode('code')}>Back to code</button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <>
+                  {isBuilderCode(src) && builderRules && <p className="mb-2 text-sm text-ink-mute">This code was made by the menus. Editing it here turns the menus off for this strategy.</p>}
+                  <div className="h-[340px] overflow-hidden rounded border border-paper-line lg:h-[380px]">
+                    <Editor value={src} onChange={onSrcChange} onRun={runBacktest} check={lint} />
+                  </div>
+                </>
+              )}
               {runError && (check?.ok ?? true) && (
                 <p className="mt-2 text-sm text-loss">
                   {runError.line > 0 && <span className="font-medium">Line {runError.line}: </span>}{runError.message}
@@ -392,6 +452,7 @@ export default function App() {
                 {tab === 'price' && cols && <PriceChart cols={cols} result={result} />}
                 {tab === 'trades' && <TradesTable result={result} onExport={exportTrades} />}
                 {tab === 'monthly' && <MonthlyTable result={result} />}
+                {tab === 'stress' && <StressTest result={result} check={check} src={src} times={cols?.time ?? null} capital={Math.max(1, capital || 10000)} costOptions={costOptions} engine={engine} />}
                 {tab === 'optimize' && <Optimize check={check} result={sweep} running={sweeping} progress={sweepProgress} onRun={runSweep} onApply={applyParams} />}
               </div>
               <p className="mt-4 text-xs text-ink-faint">

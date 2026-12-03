@@ -1,7 +1,7 @@
 # Backproof
 
 **A free, private strategy backtester that runs entirely in your browser.**
-Write trading rules in plain language, test them on years of crypto or stock prices in milliseconds,
+Build trading rules from menus or write them in plain language, test them on years of crypto or stock prices in milliseconds,
 and find out honestly whether they would have worked. No sign-up and no account. Your strategies and data never leave your device.
 
 **Live:** https://backproof.vercel.app
@@ -26,6 +26,16 @@ locally, for free, at native speed.
 
 ## Features
 
+- **No-code rule builder for beginners.** Pick "buy when price crosses above the 50-day average", add a stop-loss, done.
+  The menus write real strategy code you can switch to and keep editing, and they warn about rules that can't work
+  (no way out, comparing price with RSI). 2,000 random rule sets are compiled and run against the real engine in the tests.
+- **Stress test tab: three checks that try to break a good-looking backtest.**
+  - *Bad-luck test (Monte Carlo):* 2,000 reshuffled and resampled versions of your trades give the drawdown you
+    should be ready for (1-in-20 and 1-in-100), the spread of outcomes, and the chance of losing money or half the account.
+  - *Walk-forward test:* tunes the settings on older data, trades them on the next unseen stretch, and rolls forward 4 times.
+    This is what paid platforms charge for; here it runs locally on the parallel optimizer.
+  - *Other markets test:* runs the same rules on Indian or US large caps, world indices, major crypto or your own ticker list,
+    and reports how many markets it made money on (with a survivorship-bias warning, since those lists are today's winners).
 - **Strategy language with a real compiler.** Rules read like English (`entry long when rsi(close, 14) < 30`).
   The editor checks your strategy on every keystroke and points at the exact column of any error.
 - **Honest simulation.** Orders fill at the next bar's open, so look-ahead is impossible by construction.
@@ -42,6 +52,8 @@ locally, for free, at native speed.
   indices worldwide (Nifty 50, NSE/BSE via `.NS`/`.BO`, US equities) through a small edge relay; or CSV exports from
   Yahoo Finance, NSE/BSE, TradingView, Zerodha or Binance. Delimiter, column names, date format and row order are auto-detected.
 - **Shareable links** that store the strategy in the URL fragment, which is never sent to any server.
+
+![Stress test tab: bad-luck test, walk-forward and other markets](docs/screenshot-stress.png)
 
 ![Optimizer with in-sample / out-of-sample check](docs/screenshot-optimize.png)
 
@@ -107,9 +119,12 @@ Backtests that flatter you are worse than useless, so correctness is tested from
 - **Independent reference cross-check:** `engine/tests/reference/crosscheck.py` is a separate Python backtester written
   from the spec alone. On 25 randomised datasets and parameter sets it agrees with the C++ engine on every trade,
   exit reason and price, with final equity within 1e-9.
+- **Stress-test maths:** the Monte Carlo replay of the actual trade order reproduces the engine's final equity, and its
+  drawdown percentile matches an exact enumeration of every ordering of a small trade set. Walk-forward folds are checked
+  to tile the data without overlap.
 - **AddressSanitizer + UndefinedBehaviorSanitizer** builds run the whole suite in CI.
-- **End-to-end tests** (`web/e2e/smoke.py`) drive the production build in Chrome: optimizer → apply params,
-  live error reporting, CSV upload, share-link round trip, mobile layout and CSP violations.
+- **End-to-end tests** (`web/e2e/smoke.py`) drive the production build in Chrome: rule builder ↔ code,
+  Monte Carlo, walk-forward, multi-market runs (stock service mocked), optimizer → apply params, live error reporting, CSV upload, share-link round trip, mobile layout and CSP violations.
 
 ## Performance
 
