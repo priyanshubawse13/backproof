@@ -40,9 +40,19 @@ describe('verdict', () => {
   });
 });
 
-import { yahooToCsv } from './yahoo';
+import { yahooQuery, yahooToCsv } from './yahoo';
 
 describe('yahoo chart conversion', () => {
+  it('asks for full daily and weekly history as a period, not range=max (which returns monthly bars)', () => {
+    expect(yahooQuery('1d', 1796400000.7)).toBe('period1=-2208988800&period2=1796400000&interval=1d&includePrePost=false&events=div%2Csplits');
+    expect(yahooQuery('1wk', 1796400000)).toContain('interval=1wk');
+    expect(yahooQuery('1h', 1796400000)).toBe('range=730d&interval=1h&includePrePost=false&events=div%2Csplits');
+    for (const i of ['1d', '1wk', '1h'] as const) expect(yahooQuery(i, 1796400000)).not.toContain('range=max');
+  });
+  it('refuses candles of a different size than requested', () => {
+    const monthly = { chart: { result: [{ meta: { dataGranularity: '1mo' }, timestamp: [1191196800], indicators: { quote: [{ open: [1], high: [1], low: [1], close: [1], volume: [0] }] } }] } };
+    expect(() => yahooToCsv(monthly, '1d')).toThrow(/sent 1mo candles instead of 1d/);
+  });
   const sample = {
     chart: {
       result: [{

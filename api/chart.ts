@@ -3,7 +3,7 @@
 // ticker symbol and interval, never strategies, uploads or results.
 //
 //   GET /api/chart?symbol=RELIANCE.NS&interval=1d  ->  text/csv
-import { STOCK_INTERVALS, SYMBOL_RE, yahooToCsv, type StockInterval } from '../web/src/lib/yahoo';
+import { STOCK_INTERVALS, SYMBOL_RE, yahooQuery, yahooToCsv, type StockInterval } from '../web/src/lib/yahoo';
 
 export const config = { runtime: 'edge' };
 
@@ -21,7 +21,7 @@ export default async function handler(req: Request): Promise<Response> {
   if (!SYMBOL_RE.test(symbol)) return json(400, 'Enter a ticker like AAPL, RELIANCE.NS or ^NSEI');
   if (!(interval in STOCK_INTERVALS)) return json(400, 'Interval must be 1d, 1wk or 1h');
 
-  const upstream = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${STOCK_INTERVALS[interval]}&interval=${interval}&includePrePost=false&events=div%2Csplits`;
+  const upstream = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?${yahooQuery(interval, Date.now() / 1000)}`;
   let res: Response;
   try {
     res = await fetch(upstream, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Tapebench/1.0; +https://tapebench.vercel.app)', accept: 'application/json' } });

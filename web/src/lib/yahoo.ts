@@ -4,12 +4,22 @@
 export const STOCK_INTERVALS = { '1d': 'max', '1wk': 'max', '1h': '730d' } as const;
 export type StockInterval = keyof typeof STOCK_INTERVALS;
 
+/**
+ * Query string for Yahoo's v8 chart endpoint. Yahoo answers `range=max` with monthly candles
+ * whatever interval is asked for, so full history is requested as an explicit period
+ * (from 1900 to now) instead. Hourly data only exists for the last 730 days.
+ */
+export function yahooQuery(interval: StockInterval, nowSec: number): string {
+  const span = interval === '1h' ? 'range=730d' : `period1=-2208988800&period2=${Math.floor(nowSec)}`;
+  return `${span}&interval=${interval}&includePrePost=false&events=div%2Csplits`;
+}
+
 export const SYMBOL_RE = /^[A-Za-z0-9^=.\-&]{1,24}$/;
 
 interface YahooChart {
   chart?: {
     result?: {
-      meta?: { gmtoffset?: number; symbol?: string; currency?: string; longName?: string; shortName?: string };
+      meta?: { gmtoffset?: number; symbol?: string; currency?: string; longName?: string; shortName?: string; dataGranularity?: string };
       timestamp?: number[];
       indicators?: { quote?: { open?: (number | null)[]; high?: (number | null)[]; low?: (number | null)[]; close?: (number | null)[]; volume?: (number | null)[] }[] };
     }[] | null;
@@ -31,6 +41,9 @@ export function yahooToCsv(json: YahooChart, interval: StockInterval): Converted
   const ts = r?.timestamp ?? [];
   const q = r?.indicators?.quote?.[0];
   if (!r || !q || ts.length === 0) throw new Error('No price history for that symbol');
+  // Never pass off candles of another size as the ones requested (Yahoo has silently done this).
+  const g = r.meta?.dataGranularity;
+  if (g && g !== interval) throw new Error(`The price provider sent ${g} candles instead of ${interval}. Try another interval or upload a CSV.`);
   const off = r.meta?.gmtoffset ?? 0;
   const lines = ['time,open,high,low,close,volume'];
   for (let i = 0; i < ts.length; i++) {
