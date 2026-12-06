@@ -29,6 +29,9 @@ locally, for free, at native speed.
 - **No-code rule builder for beginners.** Pick "buy when price crosses above the 50-day average", add a stop-loss, done.
   The menus write real strategy code you can switch to and keep editing, and they warn about rules that can't work
   (no way out, comparing price with RSI). 2,000 random rule sets are compiled and run against the real engine in the tests.
+- **Optimizer without code.** In the Optimize tab, tick any length or level from the menus to try a range of values;
+  the winners go straight back into the menus. A plain-English line under the headline says what was tested and what
+  the rules would be doing as of the last candle.
 - **Stress test tab: three checks that try to break a good-looking backtest.**
   - *Bad-luck test (Monte Carlo):* 2,000 reshuffled and resampled versions of your trades give the drawdown you
     should be ready for (1-in-20 and 1-in-100), the spread of outcomes, and the chance of losing money or half the account.

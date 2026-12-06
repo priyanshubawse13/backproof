@@ -62,6 +62,25 @@ async def main():
         check(True, 'Monte Carlo card renders')
         check(await pg.is_visible("text=There's nothing to tune yet"), 'walk-forward explains it needs ranges')
 
+        # 0c. Results say what was tested and what the rule is doing now
+        ctxt = await pg.inner_text('text=/Tested on/ >> xpath=..')
+        check('Synthetic sample' in ctxt and 'As of the last candle' in ctxt, 'results say what was tested and the current position')
+
+        # 0d. Optimizer without code: tick a number in the menus, optimize, put the winner back in the menus
+        await pg.click('#tab-optimize')
+        await pg.click('label:has-text("Length of the simple moving average") >> nth=0')
+        await pg.wait_for_selector('text=/\\d+ combinations in total/', timeout=3000)
+        await pg.click('text=/Test \\d+ combinations/')
+        await pg.wait_for_selector('text=Use these', timeout=20000)
+        best = await pg.evaluate("[...document.querySelectorAll('tbody tr')][0].querySelectorAll('td')[1].innerText")
+        await pg.click('text=Use these >> nth=0')
+        await pg.wait_for_timeout(900)
+        check(await pg.get_attribute('[role=radio]:has-text("Menus")', 'aria-checked') == 'true', 'menus stay on after applying optimizer results')
+        got = await pg.input_value('input[aria-label="Second value: length in bars"] >> nth=0')
+        check(got == best.strip(), f'optimizer winner ({best.strip()}) shows up in the menus ({got})')
+        await pg.click('#tab-stress')
+        check(not await pg.is_visible("text=There's nothing to tune yet"), 'walk-forward unlocks once a number has a range')
+
         # 1. Optimizer (template with ranged params)
         await pg.select_option('select[aria-label="Start from a template"]', 'golden-cross')
         await pg.wait_for_timeout(1200)
@@ -158,10 +177,10 @@ async def main():
 
         # 6. Guide opens and closes with Escape
         await pg.click('button:has-text("How it works")')
-        await pg.wait_for_selector('text=Write rules, not code')
+        await pg.wait_for_selector('text=Start here')
         await pg.keyboard.press('Escape')
         await pg.wait_for_timeout(200)
-        check(not await pg.is_visible('text=Write rules, not code'), 'guide closes on Escape')
+        check(not await pg.is_visible('text=Start here'), 'guide closes on Escape')
 
         # 7. Mobile: no horizontal scroll
         m = await b.new_page(viewport={'width': 390, 'height': 844})

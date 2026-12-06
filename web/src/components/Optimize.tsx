@@ -3,6 +3,8 @@ import type { CheckResult, Objective, SweepResult, SweepRow } from '../engine/ty
 import { objectiveValue } from '../engine/client';
 import { num, signedPct } from '../lib/format';
 import { EmptyState } from './Results';
+import { track } from '../lib/analytics';
+import { conditionWords, info, paramLabels, rangeCount, suggestRange, tunable, type Range, type Rules } from '../lib/rules';
 
 const OBJECTIVES: { id: Objective; label: string }[] = [
   { id: 'sharpe', label: 'Sharpe ratio (risk-adjusted)' },
@@ -19,9 +21,65 @@ interface Props {
   progress: number;
   onRun: (objective: Objective, train: number) => void;
   onApply: (values: Record<string, number>) => void;
+  /** Set when the strategy was made with the menus: lets people pick numbers to test without code. */
+  rules?: Rules | null;
+  onRulesChange?: (r: Rules) => void;
 }
 
-export default function Optimize({ check, result, running, progress, onRun, onApply }: Props) {
+/** Lists every number in a menu-made strategy that can be varied, with a range to try for each. */
+function TunePicker({ rules, onChange }: { rules: Rules; onChange: (r: Rules) => void }) {
+  const slots: { side: 'entry' | 'exit'; i: number; part: 'left' | 'right' }[] = [];
+  for (const side of ['entry', 'exit'] as const)
+    rules[side].forEach((c, i) => (['left', 'right'] as const).forEach((part) => { if (tunable(c[part])) slots.push({ side, i, part }); }));
+  if (!slots.length) return <p className="text-sm text-ink-mute">This strategy has no lengths or levels to vary. Add a moving average, RSI or a number to a condition first.</p>;
+
+  const update = (side: 'entry' | 'exit', i: number, part: 'left' | 'right', tune: Range | undefined) => {
+    const next: Rules = JSON.parse(JSON.stringify(rules));
+    if (tune) next[side][i][part].tune = tune; else delete next[side][i][part].tune;
+    onChange(next);
+  };
+  const total = slots.reduce((n, s) => { const t = rules[s.side][s.i][s.part].tune; return t ? n * Math.max(1, rangeCount(t)) : n; }, 1);
+  const anyOn = slots.some((s) => rules[s.side][s.i][s.part].tune);
+
+  return (
+    <fieldset className="rounded border border-paper-line bg-paper-raised p-3">
+      <legend className="px-1 text-sm font-medium">Numbers to test</legend>
+      <p className="mb-2 text-sm text-ink-mute">Tick the numbers you want to try other values for. Two at most keeps it quick and shows a heatmap.</p>
+      <ul className="space-y-2">
+        {slots.map(({ side, i, part }) => {
+          const c = rules[side][i], o = c[part], t = o.tune;
+          const id = `tune-${side}-${i}-${part}`;
+          const isLen = o.kind !== 'number';
+          return (
+            <li key={id} className={`rounded px-2 py-2 ${t ? 'bg-paper' : ''}`}>
+              <label htmlFor={id} className="flex items-start gap-2 text-sm">
+                <input id={id} type="checkbox" className="mt-0.5 accent-signal" checked={!!t} onChange={(e) => { if (e.target.checked) track('range_picked', o.kind); update(side, i, part, e.target.checked ? suggestRange(o) : undefined); }} />
+                <span>
+                  <span className="font-medium">{isLen ? `Length of the ${info(o.kind).label.replace(/^(\w)(?=[a-z])/, (m) => m.toLowerCase())}` : 'The level'}</span>
+                  <span className="text-ink-mute"> in “{conditionWords(c)}” ({side === 'entry' ? (rules.direction === 'long' ? 'buy' : 'sell short') : (rules.direction === 'long' ? 'sell' : 'buy back')} rule)</span>
+                </span>
+              </label>
+              {t && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 pl-6 text-sm">
+                  <span className="text-ink-mute">from</span>
+                  <input aria-label="From" type="number" step="any" className="field num h-8 w-20" value={t.from} onChange={(e) => update(side, i, part, { ...t, from: Number(e.target.value) })} />
+                  <span className="text-ink-mute">to</span>
+                  <input aria-label="To" type="number" step="any" className="field num h-8 w-20" value={t.to} onChange={(e) => update(side, i, part, { ...t, to: Number(e.target.value) })} />
+                  <span className="text-ink-mute">step</span>
+                  <input aria-label="Step" type="number" min={isLen ? 1 : 0} step="any" className="field num h-8 w-16" value={t.step} onChange={(e) => update(side, i, part, { ...t, step: Number(e.target.value) })} />
+                  <span className="text-xs text-ink-faint">{rangeCount(t)} values</span>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {anyOn && <p className="mt-2 text-xs text-ink-mute">{total.toLocaleString()} combinations in total.</p>}
+    </fieldset>
+  );
+}
+
+export default function Optimize({ check, result, running, progress, onRun, onApply, rules, onRulesChange }: Props) {
   const [objective, setObjective] = useState<Objective>('sharpe');
   const [train, setTrain] = useState(70);
   const ranged = check?.params?.filter((p) => p.has_range) ?? [];
@@ -45,7 +103,9 @@ export default function Optimize({ check, result, running, progress, onRun, onAp
     return { tone: 'gain', text: `The top settings held up on unseen data, keeping ${(Math.min(keep, 9.99) * 100).toFixed(0)}% of their score.` };
   }, [result, objective]);
 
-  if (!check?.ok) return <EmptyState title="Fix the strategy first" body="The optimizer needs a strategy without errors." />;
+  const picker = rules && onRulesChange ? <TunePicker rules={rules} onChange={onRulesChange} /> : null;
+  if (!check?.ok) return <div className="space-y-4">{picker}<EmptyState title="Fix the strategy first" body="The optimizer needs a strategy without errors." /></div>;
+  if (!ranged.length && picker) return <div className="space-y-4">{picker}<p className="text-sm text-ink-mute">The optimizer runs the strategy once for every combination, then checks the best ones on data it didn't tune on.</p></div>;
   if (!ranged.length) {
     return (
       <EmptyState title="Nothing to optimize yet" body="Give a param a range and the optimizer will test every combination.">
@@ -55,9 +115,13 @@ export default function Optimize({ check, result, running, progress, onRun, onAp
   }
 
   const twoD = result?.ok && result.names.length === 2 ? result : null;
+  const labels = rules ? paramLabels(rules) : {};
+  const nameOf = (n: string) => labels[n] ?? n;
+  const mono = (n: string) => (labels[n] ? '' : 'font-mono');
 
   return (
     <div className="flex flex-col gap-4">
+      {picker}
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-[220px]">
           <label className="field-label" htmlFor="obj">Rank settings by</label>
@@ -91,13 +155,13 @@ export default function Optimize({ check, result, running, progress, onRun, onAp
               {health.text}
             </p>
           )}
-          {twoD && <Heatmap result={twoD} objective={objective} onPick={(r) => onApply(Object.fromEntries(twoD.names.map((n, i) => [n, r.v[i]])))} />}
+          {twoD && <Heatmap result={twoD} objective={objective} nameOf={nameOf} mono={mono} onPick={(r) => onApply(Object.fromEntries(twoD.names.map((n, i) => [n, r.v[i]])))} />}
           <div className="overflow-auto rounded border border-paper-line bg-paper-raised">
             <table className="num w-full text-sm">
               <thead className="text-xs text-ink-mute">
                 <tr className="border-b border-paper-line">
                   <th scope="col" className="px-3 py-2 text-left font-medium">Rank</th>
-                  {result.names.map((n) => <th scope="col" key={n} className="px-3 py-2 text-right font-mono font-normal">{n}</th>)}
+                  {result.names.map((n) => <th scope="col" key={n} className={`px-3 py-2 text-right font-normal ${mono(n)}`}>{nameOf(n)}</th>)}
                   <th scope="col" className="px-3 py-2 text-right font-medium">Tuning score</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">Tuning return</th>
                   {result.rows[0]?.oos && <th scope="col" className="px-3 py-2 text-right font-medium">Unseen score</th>}
@@ -132,7 +196,8 @@ export default function Optimize({ check, result, running, progress, onRun, onAp
   );
 }
 
-function Heatmap({ result, objective, onPick }: { result: SweepResult; objective: Objective; onPick: (r: SweepRow) => void }) {
+function Heatmap({ result, objective, onPick, nameOf, mono }: { result: SweepResult; objective: Objective; onPick: (r: SweepRow) => void; nameOf: (n: string) => string; mono: (n: string) => string }) {
+  const [n0, n1] = [nameOf(result.names[0]), nameOf(result.names[1])];
   const { xs, ys, grid, lo, hi } = useMemo(() => {
     const xs = [...new Set(result.rows.map((r) => r.v[0]))].sort((a, b) => a - b);
     const ys = [...new Set(result.rows.map((r) => r.v[1]))].sort((a, b) => b - a);
@@ -155,7 +220,7 @@ function Heatmap({ result, objective, onPick }: { result: SweepResult; objective
   return (
     <figure>
       <figcaption className="mb-2 text-sm text-ink-soft">
-        Tuning score for every pair of <span className="font-mono">{result.names[0]}</span> and <span className="font-mono">{result.names[1]}</span>.
+        Tuning score for every pair of <span className={`font-medium ${mono(result.names[0])}`}>{n0}</span> and <span className={`font-medium ${mono(result.names[1])}`}>{n1}</span>.
         A broad green plateau is more trustworthy than a single bright cell. Click a cell to use it.
       </figcaption>
       <div className="overflow-x-auto">
@@ -170,20 +235,20 @@ function Heatmap({ result, objective, onPick }: { result: SweepResult; objective
                   <button key={`${x}|${y}`} disabled={!r} onClick={() => r && onPick(r)}
                     className="h-5 rounded-[2px] hover:outline hover:outline-2 hover:outline-ink"
                     style={{ background: color(v) }}
-                    title={`${result.names[0]} = ${x}, ${result.names[1]} = ${y}: ${Number.isFinite(v) ? v.toFixed(2) : 'no trades'}`}
-                    aria-label={`${result.names[0]} ${x}, ${result.names[1]} ${y}, score ${Number.isFinite(v) ? v.toFixed(2) : 'none'}`} />
+                    title={`${n0} = ${x}, ${n1} = ${y}: ${Number.isFinite(v) ? v.toFixed(2) : 'no trades'}`}
+                    aria-label={`${n0} ${x}, ${n1} ${y}, score ${Number.isFinite(v) ? v.toFixed(2) : 'none'}`} />
                 );
               })}
             </div>
           ))}
-          <span className="pr-2 text-right font-mono text-[11px] text-ink-faint">{result.names[1]} ↑</span>
+          <span className={`pr-2 text-right text-[11px] text-ink-faint ${mono(result.names[1])}`}>{n1} ↑</span>
           {xs.map((x, i) => (
             <span key={x} className="text-center font-mono text-[11px] text-ink-mute">
               {xs.length <= 14 || i % Math.ceil(xs.length / 10) === 0 ? x : ''}
             </span>
           ))}
         </div>
-        <p className="mt-1 text-center font-mono text-[11px] text-ink-faint">{result.names[0]} →</p>
+        <p className={`mt-1 text-center text-[11px] text-ink-faint ${mono(result.names[0])}`}>{n0} →</p>
       </div>
     </figure>
   );

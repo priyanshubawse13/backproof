@@ -9,7 +9,9 @@ export type OperandKind =
   | 'bb_upper' | 'bb_lower' | 'highest' | 'lowest'
   | 'volume' | 'avg_volume' | 'number';
 
-export interface Operand { kind: OperandKind; len?: number; value?: number }
+/** A range for the optimizer to try instead of one fixed number. */
+export interface Range { from: number; to: number; step: number }
+export interface Operand { kind: OperandKind; len?: number; value?: number; tune?: Range }
 export type Op = 'crosses_above' | 'crosses_below' | 'above' | 'below';
 export interface Condition { left: Operand; op: Op; right: Operand }
 
@@ -59,8 +61,9 @@ const fmtNum = (v: number | undefined) => {
   return String(Math.round(x * 1e6) / 1e6);
 };
 
-export function operandCode(o: Operand): string {
-  const n = clampLen(o.len, info(o.kind).defaultLen);
+/** `name` replaces the length (or the number) with a parameter the optimizer can vary. */
+export function operandCode(o: Operand, name?: string): string {
+  const n: string | number = name ?? clampLen(o.len, info(o.kind).defaultLen);
   switch (o.kind) {
     case 'close': case 'open': case 'high': case 'low': case 'volume': return o.kind;
     case 'sma': return `sma(close, ${n})`;
@@ -74,7 +77,7 @@ export function operandCode(o: Operand): string {
     case 'highest': return `highest(high, ${n})[1]`;
     case 'lowest': return `lowest(low, ${n})[1]`;
     case 'avg_volume': return `sma(volume, ${n})`;
-    case 'number': return fmtNum(o.value);
+    case 'number': return name ?? fmtNum(o.value);
   }
 }
 
@@ -98,8 +101,8 @@ export function operandWords(o: Operand): string {
   }
 }
 
-export function conditionCode(c: Condition): string {
-  const a = operandCode(c.left), b = operandCode(c.right);
+export function conditionCode(c: Condition, names?: { left?: string; right?: string }): string {
+  const a = operandCode(c.left, names?.left), b = operandCode(c.right, names?.right);
   switch (c.op) {
     case 'crosses_above': return `crossover(${a}, ${b})`;
     case 'crosses_below': return `crossunder(${a}, ${b})`;
@@ -126,6 +129,88 @@ export function problems(r: Rules): string[] {
 
 const MARKER = '# @rules ';
 
+/** True when an operand has a number the optimizer can vary (a length or a fixed level). */
+export const tunable = (o: Operand) => info(o.kind).hasLen || o.kind === 'number';
+
+export interface TunedSlot { name: string; side: 'entry' | 'exit'; index: number; part: 'left' | 'right'; operand: Operand }
+
+/** Every operand with a range, with the parameter name its code uses. Names are stable for a given rule set. */
+export function tunedSlots(r: Rules): TunedSlot[] {
+  const out: TunedSlot[] = [];
+  const used = new Set<string>();
+  for (const side of ['entry', 'exit'] as const) {
+    r[side].forEach((c, index) => {
+      for (const part of ['left', 'right'] as const) {
+        const o = c[part];
+        if (!o.tune || !tunable(o)) continue;
+        let name = `${side}${index + 1}_${o.kind === 'number' ? 'level' : o.kind}`;
+        if (used.has(name)) name += '_b';
+        used.add(name);
+        out.push({ name, side, index, part, operand: o });
+      }
+    });
+  }
+  return out;
+}
+
+const SHORT: Partial<Record<OperandKind, string>> = {
+  sma: 'average length', ema: 'exp. average length', rsi: 'RSI length', bb_upper: 'band length', bb_lower: 'band length',
+  highest: 'high lookback', lowest: 'low lookback', avg_volume: 'volume average length', number: 'level',
+};
+/** Plain-English names for the optimizer's parameters, e.g. "Buy: average length". */
+export function paramLabels(r: Rules): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const t of tunedSlots(r)) {
+    const verb = t.side === 'entry' ? (r.direction === 'long' ? 'Buy' : 'Short') : (r.direction === 'long' ? 'Sell' : 'Cover');
+    out[t.name] = `${verb}: ${SHORT[t.operand.kind] ?? t.operand.kind}`;
+  }
+  return out;
+}
+
+/** The rules without any ranges, to tell a real change from ticking "test a range". */
+export function withoutRanges(r: Rules): string {
+  return JSON.stringify(r, (k, v) => (k === 'tune' ? undefined : v));
+}
+
+/** A sensible range around the current number, for when someone first ticks "test a range". */
+export function suggestRange(o: Operand): Range {
+  if (o.kind === 'number') {
+    const v = Number.isFinite(o.value) ? (o.value as number) : 0;
+    const span = Math.abs(v) >= 1 ? Math.abs(v) / 3 : 1;
+    const step = niceStep(span / 3);
+    return { from: roundTo(v - span, step), to: roundTo(v + span, step), step };
+  }
+  const v = clampLen(o.len, info(o.kind).defaultLen);
+  const from = Math.max(2, Math.round(v / 2)), to = Math.min(500, Math.max(from + 2, Math.round(v * 2)));
+  return { from, to, step: Math.max(1, niceStep((to - from) / 8)) };
+}
+function niceStep(x: number): number {
+  if (!(x > 0)) return 1;
+  const p = 10 ** Math.floor(Math.log10(x));
+  const m = x / p;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p;
+}
+const roundTo = (v: number, step: number) => Math.round(Math.round(v / step) * step * 1e6) / 1e6;
+
+/** How many runs the ranges add up to. */
+export function rangeCount(t: Range): number {
+  if (!(t.step > 0) || t.to < t.from) return 0;
+  return Math.floor((t.to - t.from) / t.step + 1e-9) + 1;
+}
+
+/** Puts optimizer results back into the rules, so the menus show the chosen numbers. */
+export function applyTuned(r: Rules, values: Record<string, number>): Rules {
+  const next: Rules = JSON.parse(JSON.stringify(r));
+  for (const slot of tunedSlots(r)) {
+    const v = values[slot.name];
+    if (!Number.isFinite(v)) continue;
+    const o = next[slot.side][slot.index][slot.part];
+    if (o.kind === 'number') o.value = v;
+    else o.len = clampLen(v);
+  }
+  return next;
+}
+
 export function toCode(r: Rules): string {
   const side = r.direction;
   const verbIn = side === 'long' ? 'Buy' : 'Sell short';
@@ -136,8 +221,22 @@ export function toCode(r: Rules): string {
   if (r.entry.length) lines.push(`# ${verbIn} when ${r.entry.map(conditionWords).join(' and ')}.`);
   if (r.exit.length) lines.push(`# ${verbOut} when ${r.exit.map(conditionWords).join(', or when ')}.`);
   lines.push('');
-  if (r.entry.length) lines.push(`entry ${side} when ${r.entry.map(conditionCode).join(' and ')}`);
-  if (r.exit.length) lines.push(`exit ${side} when ${r.exit.map(conditionCode).join(' or ')}`);
+  const slots = tunedSlots(r);
+  const nameOf = (s: 'entry' | 'exit', i: number) => ({
+    left: slots.find((x) => x.side === s && x.index === i && x.part === 'left')?.name,
+    right: slots.find((x) => x.side === s && x.index === i && x.part === 'right')?.name,
+  });
+  for (const t of slots) {
+    const o = t.operand, rg = o.tune!;
+    const cur = o.kind === 'number' ? fmtNum(o.value) : String(clampLen(o.len, info(o.kind).defaultLen));
+    const lo = o.kind === 'number' ? fmtNum(rg.from) : String(clampLen(rg.from));
+    const hi = o.kind === 'number' ? fmtNum(rg.to) : String(Math.max(clampLen(rg.from), clampLen(rg.to)));
+    const st = o.kind === 'number' ? fmtNum(rg.step > 0 ? rg.step : 1) : String(Math.max(1, Math.round(rg.step)));
+    lines.push(`param ${t.name} = ${cur} in ${lo}..${hi} step ${st}`);
+  }
+  if (slots.length) lines.push('');
+  if (r.entry.length) lines.push(`entry ${side} when ${r.entry.map((c, i) => conditionCode(c, nameOf('entry', i))).join(' and ')}`);
+  if (r.exit.length) lines.push(`exit ${side} when ${r.exit.map((c, i) => conditionCode(c, nameOf('exit', i))).join(' or ')}`);
   const risk: string[] = [];
   if (r.stopLoss !== null) risk.push(`stop_loss ${fmtNum(r.stopLoss)}%`);
   if (r.takeProfit !== null) risk.push(`take_profit ${fmtNum(r.takeProfit)}%`);
@@ -146,10 +245,15 @@ export function toCode(r: Rules): string {
   if (risk.length) lines.push('', ...risk);
   // Draw the price-scale lines the rules use on the price chart.
   const plotted = new Map<string, string>();
-  for (const c of [...r.entry, ...r.exit]) {
-    for (const o of [c.left, c.right]) {
+  const named: [Condition, { left?: string; right?: string }][] = [
+    ...r.entry.map((c, i) => [c, nameOf('entry', i)] as [Condition, { left?: string; right?: string }]),
+    ...r.exit.map((c, i) => [c, nameOf('exit', i)] as [Condition, { left?: string; right?: string }]),
+  ];
+  for (const [c, nm] of named) {
+    for (const part of ['left', 'right'] as const) {
+      const o = c[part];
       if (info(o.kind).scale === 'price' && !['close', 'open', 'high', 'low'].includes(o.kind)) {
-        const code = operandCode(o);
+        const code = operandCode(o, nm[part]);
         if (!plotted.has(code)) plotted.set(code, operandWords(o).replace(/^the /, ''));
       }
     }

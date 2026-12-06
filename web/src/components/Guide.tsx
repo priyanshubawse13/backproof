@@ -23,7 +23,19 @@ export default function Guide({ open, onClose }: { open: boolean; onClose: () =>
       </div>
       <article className="space-y-8 px-6 py-6 text-[14.5px] leading-relaxed text-ink-soft">
         <section>
-          <h3 className="text-md font-semibold text-ink">Write rules, not code</h3>
+          <h3 className="text-md font-semibold text-ink">Start here</h3>
+          <ol className="mt-2 list-decimal space-y-2 pl-5">
+            <li><span className="text-ink">Pick a market</span> under Price data: a crypto pair, a stock or index (Indian stocks end in <code className="font-mono text-ink">.NS</code>, like <code className="font-mono text-ink">TCS.NS</code>), or your own CSV.</li>
+            <li><span className="text-ink">Set your rules in the menus.</span> Say when to buy and when to sell, and add a stop-loss so one bad trade can't sink the account.</li>
+            <li><span className="text-ink">Press Run backtest</span> and read the headline. It compares your rules with simply buying and holding, which is the bar to beat.</li>
+            <li><span className="text-ink">Open Stress test before you trust anything.</span> It checks whether the result survives bad luck, unseen data and other markets.</li>
+            <li><span className="text-ink">Tune with care.</span> In Optimize, tick a number to try other values. If only one exact setting works, it's probably luck.</li>
+          </ol>
+          <p className="mt-3">The line under the headline says what the rules would be doing as of the last candle. It's a record of the past, not a tip.</p>
+        </section>
+
+        <section>
+          <h3 className="text-md font-semibold text-ink">Prefer code? Write rules, not programs</h3>
           <p className="mt-2">A strategy is a few lines that say when to buy and when to sell. Each line starts with a keyword.</p>
           <Code>{`entry long when close > sma(close, 50)     # buy
 exit long when close < sma(close, 50)      # sell

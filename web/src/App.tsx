@@ -9,7 +9,8 @@ import Optimize from './components/Optimize';
 import Guide from './components/Guide';
 import RuleBuilder from './components/RuleBuilder';
 import StressTest from './components/StressTest';
-import { DEFAULT_RULES, fromCode, isBuilderCode, toCode, type Rules } from './lib/rules';
+import RightNow from './components/RightNow';
+import { DEFAULT_RULES, applyTuned, withoutRanges, fromCode, isBuilderCode, toCode, type Rules } from './lib/rules';
 import { EXCHANGES, loadCrypto, loadStock, sampleData, type DataSet, type Exchange, type Interval } from './lib/data';
 import type { StockInterval } from './lib/yahoo';
 import { TEMPLATES } from './lib/templates';
@@ -212,9 +213,11 @@ export default function App() {
 
   const onRulesChange = (r: Rules) => {
     const code = toCode(r);
+    const prev = fromCode(state.current.src);
     setSrc(code);
     state.current.src = code;
-    setStale(true);
+    // Ticking "test a range" changes the code but not the result, so don't ask for a re-run.
+    if (!prev || withoutRanges(prev) !== withoutRanges(r)) setStale(true);
     setTemplate('');
     setSweep(null);
     if (!builderTracked.current) { builderTracked.current = true; track('builder_used'); }
@@ -239,6 +242,17 @@ export default function App() {
   };
 
   const applyParams = (values: Record<string, number>) => {
+    // Menu-made strategies: put the numbers back into the menus so they stay editable there.
+    const fromMenus = fromCode(state.current.src);
+    if (fromMenus) {
+      const code = toCode(applyTuned(fromMenus, values));
+      setSrc(code);
+      state.current.src = code;
+      track('params_applied');
+      setTab('equity');
+      runBacktest();
+      return;
+    }
     let next = state.current.src;
     for (const [name, v] of Object.entries(values)) {
       const re = new RegExp(`^(\\s*param\\s+${name}\\s*=\\s*)(-?[\\d.]+(?:e[+-]?\\d+)?)`, 'm');
@@ -437,6 +451,19 @@ export default function App() {
                   <button className="btn-quiet h-8 border-signal/40 text-signal" onClick={runBacktest}>Settings changed. Run again</button>
                 )}
               </div>
+              {dataset && (
+                <RightNow
+                  result={result}
+                  market={`${dataset.label}${dataset.interval ? `, ${INTERVAL_WORD[dataset.interval] ?? dataset.interval} candles` : ''}`}
+                  dataEnd={info?.ok ? info.last : null}
+                  onChangeMarket={() => {
+                    track('market_change_clicked');
+                    const h = document.getElementById('data-h');
+                    h?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+                    h?.parentElement?.querySelector<HTMLElement>('[role=tab], input, select')?.focus({ preventScroll: true });
+                  }}
+                />
+              )}
               <div className="mt-4"><StatsGrid result={result} /></div>
               {result.warnings.length > 0 && <div className="mt-3"><Warnings items={result.warnings} /></div>}
 
@@ -453,7 +480,7 @@ export default function App() {
                 {tab === 'trades' && <TradesTable result={result} onExport={exportTrades} />}
                 {tab === 'monthly' && <MonthlyTable result={result} />}
                 {tab === 'stress' && <StressTest result={result} check={check} src={src} times={cols?.time ?? null} capital={Math.max(1, capital || 10000)} costOptions={costOptions} engine={engine} />}
-                {tab === 'optimize' && <Optimize check={check} result={sweep} running={sweeping} progress={sweepProgress} onRun={runSweep} onApply={applyParams} />}
+                {tab === 'optimize' && <Optimize check={check} result={sweep} running={sweeping} progress={sweepProgress} onRun={runSweep} onApply={applyParams} rules={builderRules} onRulesChange={onRulesChange} />}
               </div>
               <p className="mt-4 text-xs text-ink-faint">
                 Simulated {result.bars.toLocaleString()} bars in {Math.max(1, Math.round(result.elapsed_ms ?? 0))} ms. Past results don't predict future returns.

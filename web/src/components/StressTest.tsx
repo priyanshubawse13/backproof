@@ -7,6 +7,7 @@ import { BASKETS, parseTickers, summarizeMarkets, type MarketRow } from '../lib/
 import { loadCrypto, loadStock } from '../lib/data';
 import { date, pct, signedPct } from '../lib/format';
 import { track } from '../lib/analytics';
+import { isBuilderCode } from '../lib/rules';
 
 interface Props {
   result: RunResult;
@@ -126,8 +127,14 @@ function WalkForward({ check, src, times, costOptions, engine }: Props) {
   if (!ranged.length) {
     return (
       <Card title={title} question={question}>
-        <p className="text-sm text-ink-mute">There's nothing to tune yet. Switch to Code and give a setting a range, for example:</p>
-        <pre className="mt-2 rounded bg-paper-sunk p-2 font-mono text-xs text-ink">param fast = 20 in 5..50 step 5</pre>
+        {isBuilderCode(src) ? (
+          <p className="text-sm text-ink-mute">There's nothing to tune yet. Open the Optimize tab and tick the numbers you want to test, then come back.</p>
+        ) : (
+          <>
+            <p className="text-sm text-ink-mute">There's nothing to tune yet. Give a setting a range in the code, for example:</p>
+            <pre className="mt-2 rounded bg-paper-sunk p-2 font-mono text-xs text-ink">param fast = 20 in 5..50 step 5</pre>
+          </>
+        )}
       </Card>
     );
   }

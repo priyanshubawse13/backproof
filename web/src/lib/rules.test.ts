@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BackproofWasm } from '../engine/wasm';
 import { sampleData } from './data';
-import { DEFAULT_RULES, OPERANDS, OPS, fromCode, problems, toCode, type Condition, type Operand, type Rules } from './rules';
+import { DEFAULT_RULES, OPERANDS, OPS, applyTuned, fromCode, problems, rangeCount, suggestRange, toCode, tunable, tunedSlots, type Condition, type Operand, type Rules } from './rules';
 
 let engine: BackproofWasm;
 beforeAll(async () => {
@@ -17,7 +17,9 @@ const rnd = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)];
 const operand = (): Operand => {
   const kind = pick(OPERANDS).kind;
-  return kind === 'number' ? { kind, value: Math.round((rnd() * 200 - 50) * 100) / 100 } : { kind, len: 1 + Math.floor(rnd() * 250) };
+  const o: Operand = kind === 'number' ? { kind, value: Math.round((rnd() * 200 - 50) * 100) / 100 } : { kind, len: 1 + Math.floor(rnd() * 250) };
+  if (tunable(o) && rnd() < 0.25) o.tune = suggestRange(o);
+  return o;
 };
 const cond = (): Condition => ({ left: operand(), op: pick(OPS).op, right: operand() });
 const maybe = (v: number) => (rnd() < 0.5 ? v : null);
@@ -75,4 +77,26 @@ describe('rule builder', () => {
     expect(run.ok).toBe(true);
     expect(run.metrics.num_trades).toBeGreaterThan(3);
   });
+
+  it('turns ticked numbers into optimizer ranges and puts the winners back into the menus', () => {
+    const r: Rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+    r.entry[0].right.tune = { from: 20, to: 100, step: 20 };
+    r.exit.push({ left: { kind: 'rsi', len: 14 }, op: 'above', right: { kind: 'number', value: 70, tune: { from: 60, to: 80, step: 5 } } });
+    const code = toCode(r);
+    expect(fromCode(code)).toEqual(r);
+    const c = engine.check<{ ok: boolean; combos: number; params: { name: string; has_range: boolean }[] }>(code);
+    expect(c.ok).toBe(true);
+    expect(c.combos).toBe(rangeCount(r.entry[0].right.tune!) * rangeCount(r.exit[1].right.tune!));
+    expect(c.params.map((p) => p.name)).toEqual(tunedSlots(r).map((t) => t.name));
+    const best = applyTuned(r, { entry1_sma: 80, exit2_level: 65 });
+    expect(best.entry[0].right.len).toBe(80);
+    expect(best.exit[1].right.value).toBe(65);
+    expect(best.exit[0].right.len).toBe(50); // untouched: it had no range
+    expect(toCode(best)).toContain('param entry1_sma = 80 in 20..100 step 20');
+    // Running with an override gives the same result as baking the number in.
+    const viaParam = engine.run<{ metrics: { final_equity: number } }>(code, 'capital=10000;p.entry1_sma=80;p.exit2_level=65');
+    const baked = engine.run<{ metrics: { final_equity: number } }>(toCode(best), 'capital=10000');
+    expect(viaParam.metrics.final_equity).toBeCloseTo(baked.metrics.final_equity, 6);
+  });
 });
+

@@ -30,7 +30,9 @@ export type EventName =
   | 'builder_used'
   | 'montecarlo_viewed'
   | 'walkforward_run'
-  | 'markets_run';
+  | 'markets_run'
+  | 'range_picked'
+  | 'market_change_clicked';
 
 let started = false;
 
